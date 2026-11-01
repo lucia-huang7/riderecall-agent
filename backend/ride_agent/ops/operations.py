@@ -41,7 +41,7 @@ class RideOperations:
             args=[str(Path(__file__).resolve().parents[1] / "integrations" / "mcp_server.py")]
             + (["--catalog", engine.support.catalog.path] if engine.support.catalog.path else []),
             cache_ttl=0,
-            timeout_s=3,
+            timeout_s=10,
             read_only=True,
         )
         self.bridge = StandardMCPClient(engine.rag_tools, [config])

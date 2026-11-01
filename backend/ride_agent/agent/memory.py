@@ -1,5 +1,6 @@
 "Case-scoped working context and summaries projected through transactional snapshots."
 
+import asyncio
 import hashlib
 import json
 import re
@@ -46,6 +47,7 @@ class SourceMemoryManager(MemoryManager):
 
 class CaseMemory:
     def __init__(self, engine, case, trip_id):
+        self.engine = engine
         self.case = case or {}
         self.trip_id = trip_id
         self.uid = hashlib.sha256(
@@ -92,7 +94,36 @@ class CaseMemory:
                 message["content"],
             )
         self.context = await m.get_context(uid, cid, query=query)
-        self.ledger = ClaimLedger(self.case.get("messages", []) + [dict(role="rider", content=query)])
+        messages = self.case.get("messages", [])
+        self.model_proposals = list(self.saved.get("model_proposals", []))
+        if self.engine.mode != "demo":
+            from ride_agent.agent.claim_proposals import propose
+
+            prior = ClaimLedger(messages, self.model_proposals)
+            if any(f["active"] for f in prior.facts):
+                try:
+                    async with asyncio.timeout(40):
+                        value = await propose(self.engine.client, self.engine.model, prior.facts, query)
+                    entry = dict(source=len(messages), value=value)
+                except Exception as exc:
+                    named = sorted(
+                        {
+                            f["field"]
+                            for f in prior.facts
+                            if f["active"]
+                            and (f["field"].casefold() in query.casefold() or f["value"].casefold() in query.casefold())
+                        }
+                    )
+                    rejected = {"updates": [], "requires_clarification": True}
+                    if named:
+                        rejected["pending_fields"] = named
+                    entry = dict(
+                        source=len(messages),
+                        value=rejected,
+                        error="Model correction unavailable or invalid: " + type(exc).__name__,
+                    )
+                self.model_proposals.append(entry)
+        self.ledger = ClaimLedger(messages + [dict(role="rider", content=query)], self.model_proposals)
         self.context.claims = self.ledger.context(query)
         self.context.summary = self.context.claims["account"][:800]
         self.context.relevant_history = []
@@ -132,6 +163,7 @@ class CaseMemory:
             summary=context.summary,
             state=context.state,
             claim_ledger=dict(**self.context.claims, versions=self.ledger.facts),
+            model_proposals=self.model_proposals,
         )
         result["memory"] = dict(
             summary=self.context.claims["account"][:800],

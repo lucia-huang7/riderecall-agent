@@ -17,7 +17,12 @@ REVISION = re.compile(
     ),
     re.I,
 )
-REPORTED = re.compile("\\b(?:driver|agent|friend|someone|they)\\s+(?:said|suggested|told|wrote)\\b", re.I)
+REPORTED = re.compile(
+    r"\b(?:driver|agent|friend|someone|they)\s+(?:said|suggested|told|wrote)\b|"
+    r"\b(?:a|an|the|my|our)\s+[a-z-]+(?:\s+[a-z-]+){0,2}"
+    r"\s+(?:suggested|told|wrote)\b",
+    re.I,
+)
 HYPOTHETICAL = re.compile(
     "(?:^\\s*if\\b|\\b(?:what if|suppose|hypothetically|if we|if i|for example)\\b)",
     re.I,
@@ -25,6 +30,7 @@ HYPOTHETICAL = re.compile(
 
 
 def clean(value):
+    value = re.sub(r",?\s+please[.!?]*$", "", value.strip(), flags=re.I)
     value = value.strip().strip("\"'“”‘’ ,;:.!?")
     value = re.sub(
         "^(?:it\\s+(?:was|is)|the\\s+(?:correct|right)\\s+\\w+\\s+(?:was|is))\\s+",
@@ -85,6 +91,9 @@ def resolve(text, facts, events, declarations, pending=False):
             text,
             re.I,
         )
+    )
+    explicit_request = explicit_request or bool(
+        re.search(r"\b(?:that (?:one|detail)|the .{1,40} I (?:told|gave) you) (?:was|is) wrong\b", text, re.I)
     )
     attempted = explicit_request
     revisions = []

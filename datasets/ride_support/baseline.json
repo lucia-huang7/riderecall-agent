@@ -2040,5 +2040,6 @@
   "live_model": {
     "status": "not_run",
     "reason": "No live provider credentials configured. No live accuracy, latency or cost is claimed."
-  }
+  },
+  "source_scope": "frozen_commit"
 }

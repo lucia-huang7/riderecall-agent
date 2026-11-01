@@ -170,7 +170,7 @@ class AgentOrchestrator:
                 req.request_id,
             )
             req.entities = req.conversation_state["entities"]
-        if self._needs_clarification(req):
+        if self._needs_clarification(req) and req.evidence_bundle is None:
             result = OrchestratorResult(
                 request_id=req.request_id,
                 response=(

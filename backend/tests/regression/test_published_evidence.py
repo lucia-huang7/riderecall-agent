@@ -19,7 +19,7 @@ def test_shipped_evidence_matches_shipped_dataset():
     assert result["splits"]["test"] == 404
 
 
-@pytest.mark.parametrize("corruption", ["dataset_hash", "test_count"])
+@pytest.mark.parametrize("corruption", ["dataset_hash", "test_count", "source_hash"])
 def test_rejects_stale_dataset_or_split_counts(tmp_path, corruption):
     dataset = ROOT / "datasets/ride_support"
     for path in dataset.iterdir():
@@ -28,8 +28,11 @@ def test_rejects_stale_dataset_or_split_counts(tmp_path, corruption):
     baseline = json.loads((dataset / "baseline.json").read_text())
     if corruption == "dataset_hash":
         baseline["dataset_sha256"]["scenarios.jsonl"] = "0" * 64
+    elif corruption == "source_hash":
+        first = next(iter(baseline["source_sha256"]))
+        baseline["source_sha256"][first] = "0" * 64
     else:
         baseline["conditions"]["single_durable"]["splits"]["test"]["dialogues"] = 350
     (tmp_path / "baseline.json").write_text(json.dumps(baseline))
-    with pytest.raises(ValueError, match="different dataset|Incorrect split coverage"):
+    with pytest.raises(ValueError, match="different dataset|Incorrect split coverage|Measured source changed"):
         evidence.verify(tmp_path)

@@ -53,9 +53,11 @@
       </button>
       <p class="footnote">
         {{
-          engineStatus.mode === "live"
-            ? "A model provider analyzes this fictional case. Uber is not contacted."
-            : "Local execution. No information is sent to Uber or an AI provider."
+          engineStatus.mode === "local"
+            ? "LOCAL MODEL · DEMO DATA"
+            : engineStatus.mode === "live"
+              ? "A model provider analyzes this fictional case. Uber is not contacted."
+              : "Local execution. No information is sent to Uber or an AI provider."
         }}
       </p>
     </section></template

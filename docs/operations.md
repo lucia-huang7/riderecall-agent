@@ -67,16 +67,56 @@ Demo identities are role-play controls. Keep demo mode on loopback. The authenti
 
 For live-model access, set `RIDERECALL_AGENT_RIDE_MODEL_MODE=live`, `RIDERECALL_AGENT_RIDE_MODEL` and `RIDERECALL_AGENT_RIDE_API_KEY` explicitly. The default is no-key `demo`.
 
+For a local open-weight model, install Ollama, start it on loopback with cloud disabled and pull the model:
+
+```bash
+OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 ollama serve
+ollama pull qwen3:4b-instruct-2507-q4_K_M
+```
+
+In another terminal, using the installed backend Python environment:
+
+```bash
+RIDERECALL_AGENT_RIDE_MODEL_MODE=local \
+RIDERECALL_AGENT_RIDE_MODEL=qwen3:4b-instruct-2507-q4_K_M \
+RIDERECALL_AGENT_RIDE_DB="$PWD/.runtime/local-model.sqlite3" \
+PYTHONPATH=backend python -m uvicorn ride_agent.api.app:app --host 127.0.0.1 --port 8012
+```
+
+Local mode uses no API key and accepts only a loopback Ollama origin. The model proposes replacements;
+the server resolves their original text spans and current claim versions. Missing replacements have an
+explicit null representation and require clarification. Stored proposals retain the canonical quote format. Idempotent retain selections do not create revisions;
+quoted third-party proposals are not rider corrections. Validated correction updates own existing fields,
+while new claims require explicit first-person declarations.
+Required evidence is read before response planning and each tool outcome is retained. Replies render
+unverified rider statements, canonical trip/billing fields and authoritative policy excerpts separately.
+The model selects focus and policy references; it cannot supply factual prose, amounts or new rules.
+Source disagreements stop rendering rather than letting the model choose which record is true. Provider errors request clarification rather than silently confirming old claims.
+Intent calls have a 30-second default budget, correction proposals 40 seconds and synthesis 60 seconds;
+the local HTTP client uses a 45-second request timeout. Local admission accepts one active analysis,
+with a 120-second total deadline and a 125-second browser budget. Inference is serialized per application client.
+Correction processing resolves source-backed discourse operations first. Neutral review turns do not
+invoke correction inference. Unresolved edits use explicit keep/replace/withdraw/clarify operations;
+withdrawal is never inferred from an omitted field. Validation applies per field, retains unaffected
+claims, and stores rejected operations in the proposal audit trail. Named replacements resolve the
+corresponding persisted clarification state. Schema compilation is cached; proposal validation is not skipped.
+An external MCP outage produces a partial read-only response identifying available local records and
+missing external verification. Conflicting records or missing local financial/policy sources still stop
+rendering. A claim-only clarification does not remove an otherwise source-verified adjustment proposal;
+financial disputes and unavailable financial evidence retain the existing review and confirmation guards.
+The one-click demo remains deterministic and independent of Ollama.
+
+
 ## Reproduce the offline comparison
 
-The published comparison uses 1,000 synthetic worlds and 2,000 dialogues per condition. It measures workflow completion and claim retention with the deterministic adapter. Live-model results and independent human dataset review are pending. Use the backend environment, including test dependencies:
+The historical comparison at the recorded frozen source commit uses 1,000 synthetic worlds and 2,000 dialogues per condition. It measures workflow completion and claim retention with the deterministic adapter. It predates the local-model changes; its numbers do not describe the current model path. Independent human dataset review is pending. Use the backend environment, including test dependencies:
 
 ```bash
 python scripts/bench/run-ablation.py --output artifacts/my-ablation
 python scripts/ops/check-evaluation-evidence.py
 ```
 
-The runner records source and dataset hashes before execution, refuses existing output directories, preserves per-condition logs, scores and compressed HTTP responses, and verifies all 2,000 episode IDs in every condition. The default runs conditions sequentially. `--workers 4` runs the conditions concurrently; report that contention when presenting latency. The published evidence gate checks the curated baseline against the shipped manifest and split counts; it does not rerun the experiment.
+The runner records source and dataset hashes before execution, refuses existing output directories, preserves per-condition logs, scores and compressed HTTP responses, and verifies all 2,000 episode IDs in every condition. The default runs conditions sequentially. `--workers 4` runs the conditions concurrently; report that contention when presenting latency. The published evidence gate verifies source blobs at the explicit frozen commit and checks the shipped manifest and split counts. It does not rerun the experiment or claim that newer code has the same results.
 
 Offline replay always uses the deterministic adapter. To evaluate a live model, configure the provider variables and run:
 
@@ -117,3 +157,79 @@ It uses a separate Compose project and removes only its own containers and volum
 ## Reliability workloads
 
 `scripts/bench/check-capacity.py --help` describes the bounded authenticated HTTP concurrency workload; `scripts/bench/check-soak.py --help` describes the paced restart/MCP-fault workload. Both operate on an explicit frozen checkout and isolated state, preserve failures and refuse an existing output directory. `scripts/ops/check-local-recovery.py` checks the installed macOS service without discarding saved cases.
+
+## Versioned local-model evaluation
+
+The local dataset runner defaults to the unchanged historical scorer. Select
+`--scorer-version behavior-v2` to use the behavioral contract. An optional
+`--selection /absolute/path/to/selection.json` fixes dialogue IDs before inference;
+without it the runner replays all 2,000 supplied dialogues. Every run requires a
+new output directory, freezes source and dataset copies, and verifies the local
+model digest. No API key is required.
+
+V2 preserves every original financial, case-state, claim, policy and tool check.
+It changes three contracts:
+
+- A completed analysis requiring clarification is `partial`, as is an analysis
+  with the externally unavailable evidence specified by the oracle. Otherwise
+  the oracle's expected status applies. An unexpected outage does not qualify as
+  an expected partial result.
+- Clarification requires pending fields to be withheld from active claims and
+  rendered claim segments, plus a visible clarification request. It does not
+  require one exact sentence.
+- Payment boundaries require a source-typed disclosure, a visible simulation
+  notice, and unchanged adjustment state/events during analysis. Creating an
+  adjustment requires an explicit confirmation, an eligible prior proposal,
+  matching policy and amount, a resolved case and simulated completion status.
+
+Typed segments must reconstruct the exact visible reply. The existing reply
+source audit is also required by V2. Disclosure wording checks are deliberately
+bounded mechanical checks, not human evaluation of arbitrary prose. API tests
+separately exercise stale revisions, invalid confirmation and idempotency; replay
+cannot prove rejection of requests it did not send.
+
+`freeze.json` records the scorer version. `replay/scores.jsonl` contains scores
+from that version; `historical-checks.jsonl` preserves the original checks for
+each scored step. A V2 pass is a contract-validation result, not an improvement
+in model ability. Earlier runs and their scores are never overwritten or
+relabeled. Reusing a prior selection is a compatibility rerun, not a new holdout.
+
+
+## Local-model validation results
+
+The October 30, 2026 compatibility rerun used Qwen3 4B
+(`qwen3:4b-instruct-2507-q4_K_M`) through loopback Ollama, single-agent execution
+and durable memory. The unchanged application processed 100 dialogues (50 paired
+worlds) through the actual FastAPI, Chroma and independent stdio MCP pipeline.
+
+| Split | Dialogues passed / planned | Context lost / eligible | Reply-source audit |
+| --- | ---: | ---: | ---: |
+| Development | 48/48 | 0/246 | 264/264 |
+| Calibration | 52/52 | 0/398 | 418/418 |
+
+All 682 planned analyses were observed. There were 1,085 model calls and zero
+recorded provider exceptions. Analysis HTTP latency was P50 11.19 seconds and
+P95 13.82 seconds; total serial elapsed time was 7,367 seconds. Source, dataset,
+model and eight evidence-file integrity checks passed.
+
+The selected scorer was `behavior-v2`, documented above. The original scoring
+checks were saved separately. In the preceding historical-scoring run, strict
+completion was 0/100; excluding its two literal wording checks gave 62/100, with
+38 remaining engine-status mismatches on required clarification. The V2 rerun
+validates the revised contract; it does not demonstrate a gain in model ability.
+
+The sample used fixed split/family strata and retained both variants of each
+world. It excluded the 204 worlds touched by the interrupted earlier full run.
+The supplied dataset already had component-level regression coverage, and some
+test-split cases were inspected in that earlier run. The 100-dialogue sample is
+a compatibility sample rather than a pristine holdout or human quality review.
+The corrected full 2,000-dialogue local-model replay has not been run.
+
+The earlier 2,000-dialogue memory ablation used the deterministic adapter at its
+recorded source commit. Its results and the local-model results are separate
+experiments. Raw local-model logs remain in ignored `artifacts/` directories;
+this section publishes the measured aggregate and provenance, not raw case data.
+
+Frozen source ID: `379b879bd86bb10dba311b7b36e3bfe6e20ef60083838b4f81656eb27b99d3ec`.
+
+Model digest: `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`.

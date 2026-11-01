@@ -4,6 +4,13 @@ const root = import.meta.env?.VITE_RIDE_API_URL || "/ride-api";
 const workspace = readDemoWorkspace();
 let session = workspace.session;
 const attempts = new Map();
+let localModel = false;
+export function setRequestModelMode(mode) {
+  localModel = mode === "local";
+}
+export function requestTimeout(path) {
+  return localModel ? 125000 : path.includes("evaluations") ? 90000 : 45000;
+}
 export function resetRequests() {
   attempts.clear();
 }
@@ -41,7 +48,7 @@ export async function request(
     method: payload ? "POST" : "GET",
     headers,
     body: payload,
-    signal: AbortSignal.timeout(path.includes("evaluations") ? 90000 : 45000),
+    signal: AbortSignal.timeout(requestTimeout(path)),
   });
   if (response.status === 401) expireCredentialIfCurrent(headers);
   let result;

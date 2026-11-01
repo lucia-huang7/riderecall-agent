@@ -21,6 +21,7 @@ from ride_agent.agent.memory import CaseMemory
 from ride_agent.agent.orchestrator import AgentOrchestrator
 from ride_agent.agent.types import AgentType, Request
 from ride_agent.domain.claims import ClaimLedger
+from ride_agent.integrations.local_inference import LocalInference
 from ride_agent.integrations.model_provider import LocalModel
 from ride_agent.ops.configuration import status
 from ride_agent.ops.operations import RideOperations
@@ -65,7 +66,9 @@ class RideEngine:
         settings = support.model_settings
         self.mode = settings.mode
         self.model = settings.model
-        if self.mode == "live":
+        if self.mode == "local":
+            self.client = LocalInference(settings)
+        elif self.mode == "live":
             self.client = AsyncAnthropic(
                 api_key=settings.api_key,
                 base_url=settings.base_url,
@@ -77,6 +80,7 @@ class RideEngine:
         embedding = IntentEmbedding()
         embedding.provider, embedding.enabled, embedding.key = ("local", False, "")
         self.recognizer = IntentRecognizer(api_key="unused", client=self.client, model=self.model, embedding=embedding)
+        self.recognizer.timeout_s = 30 if self.mode == "local" else 8
         self.rag_tools = MCPToolManager(api_key="unused", client=self.client, model=self.model)
         path = str(Path(support.store.path).with_suffix(".vectors"))
         Path(path).mkdir(parents=True, exist_ok=True, mode=448)
@@ -271,6 +275,8 @@ class RideEngine:
         agent_mode, skills, pool, orchestrator = self.build_orchestrator(trip_id, case, specs)
         req = self.build_request(trip_id, text, case, memory_context, claim_context, history, intent)
         start = time.monotonic()
+        if self.mode == "local":
+            await self.prepare_evidence(req, specs, tools)
         result = await self.orchestrate(orchestrator, req, agent_mode, intent, tools.retrievals, skills)
         if isinstance(result, dict):
             return result
@@ -284,6 +290,11 @@ class RideEngine:
             skills,
             start,
         )
+        if self.mode == "local" and req.grounded_response is not None:
+            if analysis["response"] != req.grounded_response["text"]:
+                raise RuntimeError("Local response differs from the evidence-bound rendering")
+            analysis["grounding"] = req.grounded_response
+            analysis["financial_evidence_ready"] = not req.grounded_response.get("degraded", False)
         return await self.persist(memory, text, analysis, intent)
 
     async def close(self):
@@ -419,7 +430,7 @@ class RideEngine:
 
     async def orchestrate(self, orchestrator, req, agent_mode, intent, retrievals, skills):
         try:
-            async with asyncio.timeout(25):
+            async with asyncio.timeout(60 if self.mode == "local" else 25):
                 result = await orchestrator.run(req)
         except TimeoutError:
             return dict(
@@ -447,6 +458,12 @@ class RideEngine:
                 embedding_source=intent.embedding_source,
             )
         return result
+
+    async def prepare_evidence(self, req, specs, tools):
+        """Run required read-only tools once before local-model synthesis."""
+        from ride_agent.agent.evidence import prepare_evidence
+
+        req.evidence_bundle, req.evidence_traces = await prepare_evidence(req, specs, tools)
 
     async def persist(self, memory, text, analysis, intent):
         return await memory.finish(text, analysis, intent)

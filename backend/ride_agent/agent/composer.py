@@ -31,6 +31,9 @@ class ResponseComposer:
                 status="failed",
             )
         status = "success" if len(valid) == len(responses) else "partial"
+        if req.evidence_bundle is not None and req.grounded_response is not None:
+            status = "partial" if any(r.status != "success" for r in responses) else status
+            return AgentCallResult(req.grounded_response["text"], status=status)
         if len(valid) == 1:
             return AgentCallResult(valid[0].content, status=status)
         try:

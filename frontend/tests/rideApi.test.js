@@ -305,3 +305,13 @@ test("a delayed rejection from an old credential cannot sign out a new account",
   );
   auth.clearCredential();
 });
+
+test("local requests outlive the bounded server deadline without changing demo deadlines", async () => {
+  const { setRequestModelMode, requestTimeout } =
+    await import("../src/lib/rideApi.js");
+  setRequestModelMode("local");
+  assert.equal(requestTimeout("/api/cases"), 125000);
+  setRequestModelMode("demo");
+  assert.equal(requestTimeout("/api/cases"), 45000);
+  assert.equal(requestTimeout("/api/agent/evaluations"), 90000);
+});

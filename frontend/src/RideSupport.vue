@@ -80,9 +80,11 @@
       <div class="demo-bar">
         <span class="demo-dot"></span>
         {{
-          engineStatus.mode === "live"
-            ? "LIVE MODEL · DEMO DATA"
-            : "LOCAL ENGINE · DEMO DATA"
+          engineStatus.mode === "local"
+            ? "LOCAL MODEL · DEMO DATA"
+            : engineStatus.mode === "live"
+              ? "LIVE MODEL · DEMO DATA"
+              : "LOCAL ENGINE · DEMO DATA"
         }}
         <span>Fictional trips. No real payments.</span>
       </div>

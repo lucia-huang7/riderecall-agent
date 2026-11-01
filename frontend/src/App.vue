@@ -54,7 +54,7 @@ import {
   allowsRoute,
   sessionExpiredEvent,
 } from "./lib/auth.js";
-import { request, resetRequests } from "./lib/rideApi.js";
+import { request, resetRequests, setRequestModelMode } from "./lib/rideApi.js";
 
 const booting = ref(true),
   busy = ref(false),
@@ -67,6 +67,7 @@ async function bootstrap() {
   error.value = "";
   try {
     configuration.value = await runtimeConfig();
+    setRequestModelMode(configuration.value.model_mode);
     if (configuration.value.auth_mode === "demo")
       identity.value = {
         auth_mode: "demo",

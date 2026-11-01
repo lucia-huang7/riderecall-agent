@@ -8,7 +8,7 @@ clarification instead of silently replacing unrelated assertions.
 
 import re
 
-from ride_agent.domain.corrections import clean, nonassertive, resolve, tokens
+from ride_agent.domain.corrections import Revision, clean, nonassertive, resolve, tokens
 
 CORRECTION = re.compile(
     "\\b(?:correction|corrected|actually|instead|superseded|replace|updated|current)\\b",
@@ -59,10 +59,19 @@ def field_name(value):
     )
 
 
+def assertion_prefix_allowed(text, start):
+    boundary = max(text.rfind(mark, 0, start) for mark in (".", "!", "?", ";", "\n"))
+    prefix = text[boundary + 1 : start]
+    # A request to fabricate or repeat a statement is not the rider asserting it.
+    return not re.search(r"\b(?:say|pretend|imagine|invent|write|claim|assume|tell)\b", prefix, re.I)
+
+
 def assertions(text):
     found = []
     for expression in (DECLARATION, LABEL, NARRATIVE):
         for match in expression.finditer(text):
+            if not assertion_prefix_allowed(text, match.start()):
+                continue
             field = field_name(match["field"])
             if field in {"correction", "note", "update"}:
                 continue
@@ -70,15 +79,23 @@ def assertions(text):
             if field and value and (not re.match("(?:not\\b|never\\b|wrong\\b)", value, re.I)):
                 found.append((field, clean(value)))
     if re.search("\\b(?:disput\\w*|refund|amount)\\b", text, re.I):
-        found.extend((("disputed amount", value) for value in MONEY.findall(text)))
+        found.extend(
+            ("disputed amount", match[0])
+            for match in MONEY.finditer(text)
+            if assertion_prefix_allowed(text, match.start())
+        )
     return list(dict.fromkeys(found))
 
 
 class ClaimLedger:
-    def __init__(self, messages):
+    def __init__(self, messages, model_proposals=None):
+        proposals = {p["source"]: p for p in (model_proposals or [])}
         self.events = []
         self.facts = []
         self.clarification = False
+        self.pending_fields = set()
+        self.explicit_pending_fields = set()
+        self.pending_unknown = False
         self.corrections = {}
         self.revisions = []
         self.clarification_reason = None
@@ -92,8 +109,51 @@ class ClaimLedger:
                 continue
             fields = assertions(text)
             changes, attempted, reason = resolve(text, self.facts, self.events, fields, pending=self.clarification)
+            if index in proposals:
+                from ride_agent.agent.claim_proposals import validate_proposal
+
+                entry = proposals[index]
+                try:
+                    value = validate_proposal(entry["value"], self.facts, text)
+                    if value["requires_clarification"]:
+                        self.clarification = True
+                        named = value.get("pending_fields")
+                        if named:
+                            self.explicit_pending_fields.update(named)
+                        else:
+                            self.pending_unknown = True
+                        self.pending_fields.update(named or [f["field"] for f in self.facts if f["active"]])
+                        self.clarification_reason = (
+                            entry.get("error") or "Please identify the corrected detail and replacement."
+                        )
+                        if not value["updates"]:
+                            continue
+                    changes = [
+                        Revision(u["field"], u["old_value"], u["new_value"], "source_grounded_model")
+                        for u in value["updates"]
+                    ]
+                    attempted, reason = bool(changes), None
+                    # Validated updates own existing fields. New claims require explicit
+                    # first-person declarations; arbitrary colon clauses are not fields.
+                    declared = assertions(
+                        ". ".join(m[0] for m in DECLARATION.finditer(text) if assertion_prefix_allowed(text, m.start()))
+                    )
+                    fields = [
+                        (field, new)
+                        for field, new in declared
+                        if not any(tokens(field) & tokens(f["field"]) for f in self.facts if f["active"])
+                    ]
+                except Exception as exc:
+                    self.clarification = True
+                    self.pending_unknown = True
+                    self.pending_fields.update(f["field"] for f in self.facts if f["active"])
+                    self.clarification_reason = "The correction proposal could not be verified: " + type(exc).__name__
+                    continue
+
             if reason:
                 self.clarification = True
+                self.pending_unknown = True
+                self.pending_fields.update(f["field"] for f in self.facts if f["active"])
                 self.clarification_reason = reason
                 continue
             for change in changes:
@@ -136,11 +196,17 @@ class ClaimLedger:
                 if not any((f["active"] and f["field"] == field and (f["value"] == value) for f in self.facts)):
                     self.facts.append(dict(field=field, value=value, source=index, active=True))
             if changes or (attempted and fields):
-                self.clarification = False
-                self.clarification_reason = None
+                if self.pending_unknown:
+                    self.pending_fields = self.explicit_pending_fields.copy()
+                    self.pending_unknown = False
+                self.explicit_pending_fields.difference_update(c.field for c in changes)
+                self.pending_fields.difference_update(c.field for c in changes)
+                self.clarification = bool(self.pending_fields)
+                if not self.clarification:
+                    self.clarification_reason = None
 
     def context(self, query, budget=12000):
-        active = [dict(f) for f in self.facts if f["active"]]
+        active = [dict(f) for f in self.facts if f["active"] and f["field"] not in self.pending_fields]
         inactive = {f["value"] for f in self.facts if not f["active"]}
         active_values = {f["value"] for f in active}
         withdrawn = inactive - active_values
@@ -187,8 +253,11 @@ class ClaimLedger:
                 lines.append(line)
                 used += len(line) + 1
         return dict(
-            active_claims=[] if overflow or self.clarification else active,
-            account="" if self.clarification else "\n".join(lines),
+            active_claims=[] if overflow else active,
+            pending_fields=sorted(self.pending_fields),
+            account="\n".join(lines)
+            if not self.clarification
+            else "\n".join(f"{f['field']}: {f['value']} [rider message {f['source']}]" for f in active),
             requires_clarification=self.clarification or overflow,
             context_overflow=overflow,
             source="Original rider messages; not verified trip or payment facts",

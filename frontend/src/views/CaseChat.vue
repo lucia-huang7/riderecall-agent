@@ -26,7 +26,7 @@
               ? "Case update"
               : !m.analysis_id
                 ? "Saved assistant response"
-                : m.model_mode === "live"
+                : m.model_mode !== "demo"
                   ? "RideRecall-Agent · Model analysis"
                   : "RideRecall-Agent · Offline model adapter"
         }}</span>
@@ -69,9 +69,11 @@
         {{ agentMode === "multi" ? "Optional multi-agent" : "Single agent" }}
         · Durable context ·
         {{
-          engineStatus.mode === "live"
-            ? "Live model analysis · Simulated data"
-            : "Offline model adapter"
+          engineStatus.mode === "local"
+            ? "LOCAL MODEL · DEMO DATA"
+            : engineStatus.mode === "live"
+              ? "Live model analysis · Simulated data"
+              : "Offline model adapter"
         }}
       </p>
     </div></template

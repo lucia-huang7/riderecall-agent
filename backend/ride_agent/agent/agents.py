@@ -149,6 +149,17 @@ class RoleAgent:
             )
 
     async def _call_llm(self, req: Request) -> AgentCallResult:
+        if req.evidence_bundle is not None:
+            from ride_agent.agent.evidence import synthesize
+
+            try:
+                return await synthesize(self, req)
+            except AgentCallError:
+                raise
+            except Exception as exc:
+                raise AgentCallError(
+                    str(exc), [t["tool_name"] for t in req.evidence_traces], req.evidence_traces
+                ) from exc
 
         def _clean(s: str) -> str:
             return s.encode("utf-8", errors="ignore").decode("utf-8")

@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import re
+import subprocess
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -12,11 +14,34 @@ def verify(dataset):
     baseline = json.loads((dataset / "baseline.json").read_text())
     root = Path(__file__).resolve().parents[2]
     measured_sources = baseline.get("source_sha256", {})
-    required_sources = {str(p.relative_to(root)) for p in (root / "backend/ride_agent").rglob("*.py")}
-    if not required_sources.issubset(measured_sources):
+    frozen = baseline.get("source_scope") == "frozen_commit"
+    if frozen:
+        commit = baseline.get("source_commit", "")
+        if not re.fullmatch(r"[0-9a-f]{40}", commit):
+            raise ValueError("Invalid frozen source commit")
+        try:
+            names = subprocess.check_output(
+                ["git", "ls-tree", "-r", "--name-only", commit], cwd=root, stderr=subprocess.DEVNULL, text=True
+            ).splitlines()
+            required_sources = {p for p in names if p.startswith("backend/ride_agent/") and p.endswith(".py")}
+        except subprocess.CalledProcessError as exc:
+            raise ValueError("Frozen source commit unavailable; fetch repository history") from exc
+    else:
+        required_sources = {str(p.relative_to(root)) for p in (root / "backend/ride_agent").rglob("*.py")}
+    if not required_sources or not required_sources.issubset(measured_sources):
         raise ValueError("Published baseline lacks complete runtime source hashes")
     for name, digest in measured_sources.items():
-        if hashlib.sha256((root / name).read_bytes()).hexdigest() != digest:
+        if not name.startswith(("backend/", "scripts/")) or ".." in Path(name).parts:
+            raise ValueError("Invalid measured source path")
+        try:
+            source = (
+                subprocess.check_output(["git", "show", commit + ":" + name], cwd=root, stderr=subprocess.DEVNULL)
+                if frozen
+                else (root / name).read_bytes()
+            )
+        except (subprocess.CalledProcessError, OSError) as exc:
+            raise ValueError("Measured source is unavailable: " + name) from exc
+        if hashlib.sha256(source).hexdigest() != digest:
             raise ValueError(f"Measured source changed; rerun or withdraw the published baseline: {name}")
     expected = dict(manifest["files"])
     expected["manifest.json"] = hashlib.sha256((dataset / "manifest.json").read_bytes()).hexdigest()
@@ -49,7 +74,13 @@ def verify(dataset):
                 raise ValueError(f"Invalid completion arithmetic: {name}")
         if sum(v["strict_completed"] for v in condition["splits"].values()) != condition["overall"]["strict_completed"]:
             raise ValueError(f"Split completion counts do not sum to the overall result: {name}")
-    return {"worlds": len(worlds), "dialogues": len(scenarios), "splits": dict(splits), "hashes_match": True}
+    return {
+        "worlds": len(worlds),
+        "dialogues": len(scenarios),
+        "splits": dict(splits),
+        "hashes_match": True,
+        "source_scope": "frozen_commit" if frozen else "working_tree",
+    }
 
 
 if __name__ == "__main__":

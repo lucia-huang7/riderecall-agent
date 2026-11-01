@@ -16,11 +16,30 @@ class ModelSettings:
     @classmethod
     def from_environment(cls):
         mode = os.getenv("RIDERECALL_AGENT_RIDE_MODEL_MODE", "demo").lower()
-        if mode not in ("demo", "live"):
-            raise ValueError("RIDERECALL_AGENT_RIDE_MODEL_MODE must be demo or live.")
+        if mode not in ("demo", "live", "local"):
+            raise ValueError("RIDERECALL_AGENT_RIDE_MODEL_MODE must be demo, live or local.")
         if mode == "demo":
             return cls(mode, "deterministic-messages-adapter")
         model = os.getenv("RIDERECALL_AGENT_RIDE_MODEL", "")
+        if mode == "local":
+            base = os.getenv("RIDERECALL_AGENT_RIDE_BASE_URL", "http://127.0.0.1:11434")
+            parsed = urlsplit(base)
+            try:
+                local = ipaddress.ip_address(parsed.hostname or "").is_loopback
+            except ValueError:
+                local = parsed.hostname == "localhost"
+            if (
+                not model
+                or not local
+                or parsed.scheme != "http"
+                or parsed.username
+                or parsed.password
+                or parsed.query
+                or parsed.fragment
+                or parsed.path not in ("", "/")
+            ):
+                raise ValueError("Local mode requires a model and a loopback HTTP Ollama origin.")
+            return cls(mode, model, base_url=base)
         key = os.getenv("RIDERECALL_AGENT_RIDE_API_KEY", "")
         if not key or not model:
             raise ValueError(("Live mode requires RIDERECALL_AGENT_RIDE_API_KEY and RIDERECALL_AGENT_RIDE_MODEL."))

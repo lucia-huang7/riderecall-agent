@@ -1,5 +1,7 @@
 """Request-scoped read-only tool registry with explicit evidence collectors."""
 
+from types import SimpleNamespace
+
 from ride_agent.agent.tools import AgentToolSpec
 
 
@@ -66,12 +68,19 @@ class CaseTools:
 
     async def policy_tool(self, req, args):
         scoped_query = f"{self.topic} policy: {args['query']}"
-        result = await self.engine.rag_tools.search_with_rewrite(
-            "ride_policy_search",
-            scoped_query,
-            top_k=args.get("top_k", 2),
-            context={"topic": self.topic},
-        )
+        if self.engine.mode == "local":
+            # Retrieval is already scoped; a local model is not needed to rewrite or rank policy text.
+            data = await self.engine.retrieve(
+                {"query": scoped_query, "top_k": args.get("top_k", 2)}, {"topic": self.topic}
+            )
+            result = SimpleNamespace(success=True, data=data, reranked=False)
+        else:
+            result = await self.engine.rag_tools.search_with_rewrite(
+                "ride_policy_search",
+                scoped_query,
+                top_k=args.get("top_k", 2),
+                context={"topic": self.topic},
+            )
         coverage = False
         try:
             anchors = await self.engine.required_policy_chunks(self.topic) if result.success else []

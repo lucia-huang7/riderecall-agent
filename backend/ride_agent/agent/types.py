@@ -167,6 +167,9 @@ class Request:
     before_unsafe_tool: Any = field(default=None, repr=False)
     unsafe_tool_calls: set = field(default_factory=set, repr=False)
     conversation_state: Optional[Dict[str, Any]] = None
+    grounded_response: Optional[Dict[str, Any]] = None
+    evidence_bundle: Optional[Dict[str, Any]] = None
+    evidence_traces: List[Dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass

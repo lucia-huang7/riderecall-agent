@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import re
 import shutil
 from pathlib import Path
 from uuid import uuid4
@@ -66,7 +67,11 @@ class RideSupport:
 
         self.configuration_gate = ConfigurationGate()
 
-        self.admission = AnalysisAdmission()
+        self.admission = (
+            AnalysisAdmission(max_active=1, max_per_owner=1, timeout_seconds=120)
+            if self.model_settings.mode == "local"
+            else AnalysisAdmission()
+        )
         self.engine = RideEngine(self)
         self.engine_locks = KeyedLocks()
 
@@ -87,7 +92,12 @@ class RideSupport:
         effects = analysis.pop("_memory_effects", [])
         if effects:
             case.setdefault("_pending_projections", []).append(dict(id=analysis["id"], effects=effects))
-        if analysis["status"] != "success" and case.get("proposal") and (not case.get("adjustment")):
+        if (
+            analysis["status"] != "success"
+            and not analysis.get("financial_evidence_ready", False)
+            and case.get("proposal")
+            and not case.get("adjustment")
+        ):
             case["proposal"] = None
             case["status"] = "needs_review"
         case.setdefault("engine_runs", []).append(analysis)
@@ -441,10 +451,21 @@ class RideSupport:
                         ]
                     )
                 ):
-                    case["description"] = text
-                    case["proposal"] = None
-                    if case["status"] not in ("waiting_for_agent", "in_review"):
-                        case["status"] = "needs_review"
+                    prior = (case.get("engine_runs") or [{}])[-1].get("memory", {}).get("claims", {})
+                    named_detail = any(
+                        f["field"].lower() in lower
+                        and not re.search(r"\b(?:amount|fare|charge|payment|refund)\b", f["field"], re.I)
+                        for f in prior.get("active_claims", [])
+                    )
+                    financial = re.search(
+                        r"\b(?:amount|fare|charge|payment|refund|proposal)\b|different issue|not what", lower
+                    )
+                    detail_only = named_detail and not financial
+                    if not detail_only:
+                        case["description"] = text
+                        case["proposal"] = None
+                        if case["status"] not in ("waiting_for_agent", "in_review"):
+                            case["status"] = "needs_review"
                     event(
                         case,
                         "correction",
@@ -453,10 +474,14 @@ class RideSupport:
                         "rider",
                     )
                     response = (
-                        "Thank you for correcting me. I updated the case summary and "
-                        "removed any unconfirmed proposal. The original record "
-                        "remains in the timeline. You can request human "
-                        "review."
+                        "Your detail correction is recorded. Your earlier messages and evidence remain available."
+                        if detail_only
+                        else (
+                            "Thank you for correcting me. I updated the case summary and "
+                            "removed any unconfirmed proposal. The original record "
+                            "remains in the timeline. You can request human "
+                            "review."
+                        )
                     )
                 elif case["status"] == "awaiting_confirmation":
                     response += " Open case details to review and explicitly confirm your adjustment proposal."
