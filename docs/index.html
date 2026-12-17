@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>RideRecall-Agent · Lucia Huang</title>
+<meta name="description" content="A customer-support agent for ride-fare disputes: one case across messages, corrections and handoffs, answers from records, and adjustments confirmed by the rider.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.72}
+.lbl{font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.ph{transition:opacity .6s ease}
+.fade{transition:opacity .35s ease,color .2s ease,background-color .2s ease,border-color .2s ease}
+.step{transition:background-color .2s ease,color .2s ease}
+.scn{transition:opacity .9s ease,transform .9s cubic-bezier(.2,.8,.2,1)}
+.sheet{transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.toast{transition:opacity .6s ease}
+.tap{transition:opacity .45s ease,transform .45s ease}
+.bub{overflow:hidden;transition:max-height .8s ease,opacity .7s ease .15s}
+.col{transition:color .6s ease,border-color .6s ease,opacity .6s ease}
+.bar{transition:width .15s linear}
+button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.erow{display:grid;grid-template-columns:minmax(0,1fr) 160px;gap:24px;align-items:baseline}
+@media (prefers-reduced-motion: reduce){.ph,.fade,.step,.scn,.sheet,.toast,.tap,.bub,.col,.bar{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="tpl">
+<div style="font-family: Geist, system-ui, sans-serif; background: {{t.bg}}; color: {{t.ink}}; -webkit-font-smoothing: antialiased">
+<div style="max-width: 1240px; margin: 0 auto; padding: 0 48px; box-sizing: border-box">
+
+<section style="padding: 80px 0 56px; display: flex; flex-direction: column; gap: 24px">
+<p style="margin: 0; font-family: 'Geist Mono', monospace; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: {{t.muted}}">LLM agent · Customer support · Full stack</p>
+<h1 style="margin: 0; font-weight: 500; font-size: 68px; line-height: 1; letter-spacing: -0.05em">RideRecall-Agent</h1>
+<p style="margin: 0; max-width: 820px; font-size: 19px; line-height: 1.6; font-weight: 300; color: {{t.muted}}">A customer-support agent for ride-fare disputes. Each dispute is held as one case across messages, corrections and handoffs. Replies draw on trip, billing and policy records, and adjustments apply only through server-checked actions confirmed by the rider.</p>
+<p style="margin: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; font-family: 'Geist Mono', monospace; font-size: 12px; color: {{t.muted}}"><span>Python · FastAPI · Vue</span><span>SQLite · Chroma · MCP · Ollama</span><a href="https://github.com/lucia-huang7/riderecall-agent" style="color: {{t.acc}}; text-decoration: none">Repository →</a></p>
+</section>
+
+<section>
+<div style="display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 440px); gap: 20px; align-items: end; padding-top: 20px; border-top: 1px solid {{t.line}}">
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: {{t.muted}}; padding-bottom: 6px">01</span>
+<h2 style="margin: 0; font-weight: 500; font-size: 34px; line-height: 1.1; letter-spacing: -0.035em">Walkthrough</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; font-weight: 300; color: {{t.muted}}">A rider disputes a $6.50 cancellation fee. A specialist reviews the case, and the rider confirms an adjustment. Demo data.</p>
+</div>
+<div style="margin-top: 20px; border: 1px solid {{t.line}}; border-radius: 14px; background: {{t.card}}; overflow: hidden">
+<div style="display: grid; grid-template-columns: 430px minmax(0, 1fr); gap: 64px; padding: 36px 48px; align-items: stretch">
+
+<div style="width: 414px; height: 868px; border-radius: 62px; background: #111214; padding: 12px; box-sizing: border-box; box-shadow: 0 30px 60px rgba(10,10,10,0.18), inset 0 0 0 2px #2A2B2E">
+<div style="position: relative; width: 390px; height: 844px; border-radius: 50px; background: #FFFFFF; overflow: hidden; color: #0A0A0A; font-family: Geist, system-ui, sans-serif">
+<div style="position: absolute; top: 11px; left: 135px; width: 120px; height: 34px; border-radius: 20px; background: #000; z-index: 9"></div>
+
+<div class="scn" style="position: absolute; inset: 0; opacity: {{sc.trips}}; transform: translateX({{sx.trips}}px)">
+<div style="position: absolute; top: 62px; left: 22px; right: 22px; display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 600">RideRecall-Agent</span><span style="width: 30px; height: 30px; border-radius: 50%; border: 1px solid #E2E2E5; display: flex; align-items: center; justify-content: center; font-size: 12px">J</span></div>
+<div style="position: absolute; top: 106px; left: 0; right: 0; height: 26px; background: #F4F4F5; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 9px; letter-spacing: 0.06em; color: #5F6570"><span>● LOCAL ENGINE · DEMO DATA</span><span style="letter-spacing: 0">Fictional trips. No real payments.</span></div>
+<div style="position: absolute; top: 150px; left: 22px; font-size: 9px; letter-spacing: 0.1em; color: #5F6570">YOUR JOURNEY, TAKEN CARE OF</div>
+<div style="position: absolute; top: 166px; left: 22px; font-size: 28px; font-weight: 600; letter-spacing: -0.03em">Your trips</div>
+<div style="position: absolute; top: 216px; left: 22px; right: 22px; display: flex; justify-content: space-between; font-size: 13px"><span style="font-weight: 600">Recent activity</span><span style="color: #5F6570; font-size: 11px">October 2026</span></div>
+<sc-for list="{{trips}}" as="tr" hint-placeholder-count="3">
+<div style="position: absolute; top: {{tr.y}}px; left: 18px; right: 18px; height: 118px; border: 1px solid #E7E7E9; border-radius: 14px; overflow: hidden">
+<div style="display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; height: 76px; box-sizing: border-box">
+<span style="width: 58px; height: 46px; border-radius: 10px; background: #F1F1F2; display: flex; align-items: center; justify-content: center"><svg width="30" height="18" viewBox="0 0 30 18" aria-hidden="true"><path d="M3 12 L5 6 Q6 3 9 3 L21 3 Q24 3 25 6 L27 12 L27 15 L3 15 Z" fill="#3A3B3F"></path><circle cx="9" cy="15" r="2.6" fill="#111"></circle><circle cx="21" cy="15" r="2.6" fill="#111"></circle></svg></span>
+<span style="display: flex; flex-direction: column; gap: 3px"><span style="font-size: 14px; font-weight: 600">{{tr.k}}</span><span style="font-size: 11px; color: #5F6570">{{tr.when}}</span><span style="font-size: 10px; color: #5F6570">{{tr.tag}}</span></span>
+<span style="font-size: 14px; font-weight: 600">{{tr.p}}</span>
+</div>
+<div style="height: 42px; border-top: 1px solid #EEEEF0; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; font-size: 12px; font-weight: 500; background: {{tr.hl}}"><span>{{tr.help}}</span><span>→</span></div>
+</div>
+</sc-for>
+</div>
+
+<div class="scn" style="position: absolute; inset: 0; opacity: {{sc.chat}}; transform: translateX({{sx.chat}}px)">
+<div style="position: absolute; top: 62px; left: 22px; right: 22px; display: flex; align-items: center; gap: 12px"><span style="font-size: 18px">‹</span><span style="font-size: 15px; font-weight: 600">Your conversation</span></div>
+<div style="position: absolute; top: 104px; left: 0; right: 0; height: 26px; background: #F4F4F5; display: flex; align-items: center; padding: 0 22px; font-size: 9px; letter-spacing: 0.06em; color: #5F6570">● LOCAL ENGINE · DEMO DATA</div>
+<div style="position: absolute; top: 130px; left: 0; right: 0; height: 58px; border-bottom: 1px solid #EEEEF0; display: flex; align-items: center; gap: 12px; padding: 0 22px"><span style="width: 32px; height: 32px; border-radius: 50%; background: #F1F1F2; display: flex; align-items: center; justify-content: center; font-size: 13px">▤</span><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 600">Cancellation fee review</span><span style="font-size: 11px; color: #5F6570">{{chat.status}} · KU-3D84BCD5</span></span></div>
+<div style="position: absolute; top: 196px; left: 16px; right: 16px; height: 478px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end">
+<div class="bub" style="max-height: {{chat.m1.h}}px; opacity: {{chat.m1.o}}"><div style="display: flex; justify-content: flex-end; padding-top: 10px"><span style="max-width: 280px; padding: 11px 14px; border-radius: 16px; background: #1F2023; color: #FFFFFF; font-size: 13px; line-height: 1.5">{{txt.m1}}</span></div></div>
+<div class="bub" style="max-height: {{chat.chk.h}}px; opacity: {{chat.chk.o}}"><div style="padding-top: 10px; font-size: 12px; color: #5F6570">Checking the trip, billing record and policy…</div></div>
+<div class="bub" style="max-height: {{chat.a1.h}}px; opacity: {{chat.a1.o}}"><div style="display: flex; padding-top: 10px"><span style="max-width: 300px; padding: 11px 14px; border-radius: 16px; background: #F1F1F2; font-size: 13px; line-height: 1.5">{{txt.a1}}</span></div></div>
+<div class="bub" style="max-height: {{chat.m2.h}}px; opacity: {{chat.m2.o}}"><div style="display: flex; justify-content: flex-end; padding-top: 10px"><span style="max-width: 280px; padding: 11px 14px; border-radius: 16px; background: #1F2023; color: #FFFFFF; font-size: 13px; line-height: 1.5">{{txt.m2}}</span></div></div>
+<div class="bub" style="max-height: {{chat.upd.h}}px; opacity: {{chat.upd.o}}"><div style="display: flex; flex-direction: column; gap: 6px; padding-top: 10px"><span style="font-size: 11px; color: #5F6570">Case update</span><span style="max-width: 300px; padding: 11px 14px; border-radius: 14px; border: 1px dashed #CACACE; font-size: 13px; line-height: 1.5; color: #3A3B3F">{{txt.upd}}</span><span style="display: flex; gap: 6px; font-size: 11px"><span style="padding: 3px 8px; border-radius: 6px; background: #F1F1F2; color: #9097A3; text-decoration: line-through">north entrance · v1</span><span style="padding: 3px 8px; border-radius: 6px; background: #F1F1F2; color: #0A0A0A">south entrance · v2</span></span></div></div>
+</div>
+<div style="position: absolute; top: 686px; left: 16px; right: 16px; display: flex; gap: 8px"><span style="flex: 1; height: 40px; border-radius: 20px; border: 1px solid {{chat.revBd}}; background: {{chat.revBg}}; color: {{chat.revC}}; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500">{{chat.revK}}</span><span style="flex: 1; height: 40px; border-radius: 20px; border: 1px solid #E2E2E5; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500">View policy</span></div>
+<div style="position: absolute; top: 738px; left: 16px; right: 16px; height: 48px; border-radius: 24px; background: #F4F4F5; display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 18px"><span style="font-size: 13px; color: {{chat.inC}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 290px">{{chat.input}}</span><span style="width: 36px; height: 36px; border-radius: 50%; background: {{chat.sendBg}}; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 15px">↑</span></div>
+<div style="position: absolute; top: 796px; left: 0; right: 0; text-align: center; font-size: 10px; color: #6B7280">Single agent · Durable context</div>
+<div class="toast" style="position: absolute; top: 626px; left: 50%; transform: translateX(-50%); padding: 10px 16px; border-radius: 20px; background: #1F2023; color: #FFF; font-size: 12px; white-space: nowrap; opacity: {{chat.toast}}">Sent to a specialist with the full case</div>
+<div class="scn" style="position: absolute; inset: 0; background: rgba(10,10,10,0.38); opacity: {{chat.sheetO}}"></div>
+<div class="sheet" style="position: absolute; left: 0; right: 0; bottom: 0; height: 430px; background: #FFF; border-radius: 26px 26px 0 0; padding: 26px 24px; box-sizing: border-box; transform: translateY({{chat.sheetY}}%)">
+<div style="width: 40px; height: 4px; border-radius: 2px; background: #DADADD; margin: -12px auto 18px"></div>
+<div style="font-size: 9px; letter-spacing: 0.1em; color: #5F6570">TRANSPARENT BY DESIGN</div>
+<div style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin-top: 8px">Cancellation fee review</div>
+<div style="display: inline-block; margin-top: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid #E2E2E5; font-size: 11px">Demo policy · v1</div>
+<p style="margin: 16px 0 0; font-size: 14px; line-height: 1.6; color: #3A3B3F">Conflicting pickup accounts require human review. A GPS arrival event alone does not establish that the rider could find the vehicle. No automatic adjustment is permitted while this conflict is unresolved.</p>
+<div style="margin-top: 18px; padding: 12px 14px; border-radius: 10px; background: #F4F4F5; font-size: 11px; line-height: 1.5; color: #5F6570">This is a fictional policy written for this project.</div>
+</div>
+</div>
+
+<div class="scn" style="position: absolute; inset: 0; opacity: {{sc.desk}}; transform: translateX({{sx.desk}}px)">
+<div style="position: absolute; top: 62px; left: 22px; right: 22px; display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 600">RideRecall-Agent</span><span style="width: 30px; height: 30px; border-radius: 50%; background: #0A0A0A; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 12px">S</span></div>
+<div style="position: absolute; top: 112px; left: 22px; font-size: 9px; letter-spacing: 0.1em; color: #5F6570">SIMULATED SPECIALIST WORKSPACE</div>
+<div style="position: absolute; top: 128px; left: 22px; font-size: 28px; font-weight: 600; letter-spacing: -0.03em">Agent desk</div>
+<div style="position: absolute; top: 170px; left: 22px; font-size: 13px; color: #5F6570">Pick up where the rider left off.</div>
+<div style="position: absolute; top: 212px; left: 18px; right: 18px; height: 42px; border-radius: 12px; background: #F4F4F5; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500">Refresh queue ↻</div>
+<div style="position: absolute; top: 264px; left: 18px; right: 18px; height: 72px; border-radius: 14px; background: {{desk.hl}}; border: 1px solid #E7E7E9; display: flex; align-items: center; gap: 12px; padding: 0 16px; box-sizing: border-box"><span style="width: 32px; height: 32px; border-radius: 50%; background: #FFF; border: 1px solid #E2E2E5; display: flex; align-items: center; justify-content: center; font-size: 12px">▤</span><span style="display: flex; flex-direction: column; gap: 3px; flex: 1"><span style="font-size: 13px; font-weight: 600">Cancellation fee review</span><span style="font-size: 11px; color: #5F6570">KU-3D84BCD5 · In the review queue</span></span><span>›</span></div>
+<div style="position: absolute; top: 348px; left: 18px; right: 18px; height: 60px; border-radius: 14px; border: 1px solid #EEEEF0; display: flex; align-items: center; gap: 12px; padding: 0 16px; box-sizing: border-box; color: #9097A3"><span style="font-size: 13px">Cancellation fee review</span><span style="font-size: 11px; margin-left: auto">Resolved</span></div>
+</div>
+
+<div class="scn" style="position: absolute; inset: 0; opacity: {{sc.case}}; transform: translateX({{sx.case}}px)">
+<div style="position: absolute; top: 62px; left: 22px; right: 22px; display: flex; align-items: center; gap: 12px"><span style="font-size: 18px">‹</span><span style="font-size: 15px; font-weight: 600">Case KU-3D84BCD5</span><span style="margin-left: auto; font-size: 10px; padding: 3px 8px; border-radius: 999px; background: #F1F1F2">Specialist</span></div>
+<div style="position: absolute; top: 106px; left: 22px; right: 22px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 20px; font-weight: 600; letter-spacing: -0.02em">Cancellation fee review</span>
+<div style="border-left: 2px solid #0A0A0A; padding-left: 12px; font-size: 12px; line-height: 1.55; color: #3A3B3F">The driver never arrived, but I was charged a $6.50 cancellation fee.</div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 9px; letter-spacing: 0.1em; color: #5F6570">RIDER CLAIMS</span><span style="display: flex; justify-content: space-between; font-size: 12px"><span>pickup landmark</span><span><span style="color: #9097A3; text-decoration: line-through">north entrance</span>  <span style="color: #0A0A0A; font-weight: 500">south entrance · v2</span></span></span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 9px; letter-spacing: 0.1em; color: #5F6570">RECORDS</span><span style="display: flex; justify-content: space-between; font-size: 12px"><span>Trip</span><span>canceled · River North</span></span><span style="display: flex; justify-content: space-between; font-size: 12px"><span>Billing</span><span>settled $6.50 · pending $0.00</span></span><span style="display: flex; justify-content: space-between; font-size: 12px"><span>Evidence</span><span>supporting note attached</span></span></div>
+<div style="padding: 10px 12px; border-radius: 10px; background: #F4F4F5; font-size: 11px; line-height: 1.5; color: #3A3B3F">Policy: conflicting pickup accounts require human review.</div>
+</div>
+<div style="position: absolute; top: 520px; left: 22px; font-size: 9px; letter-spacing: 0.1em; color: #5F6570">DECISION NOTE</div>
+<div style="position: absolute; top: 538px; left: 18px; right: 18px; height: 112px; border-radius: 12px; border: 1px solid {{case.noteBd}}; padding: 12px 14px; box-sizing: border-box; font-size: 13px; line-height: 1.5">{{txt.d1}}</div>
+<div style="position: absolute; top: 662px; left: 22px; right: 22px; display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 12px; color: #5F6570">Proposed adjustment</span><span style="font-size: 18px; font-weight: 600">$6.50</span></div>
+<div style="position: absolute; top: 720px; left: 18px; right: 18px; height: 46px; border-radius: 12px; background: {{case.btnBg}}; color: {{case.btnC}}; border: 1px solid #0A0A0A; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500">{{case.btnK}}</div>
+</div>
+
+<div class="scn" style="position: absolute; inset: 0; opacity: {{sc.confirm}}; transform: translateX({{sx.confirm}}px)">
+<div style="position: absolute; inset: 0; background: #F4F4F5"></div>
+<div style="position: absolute; top: 70px; left: 22px; right: 22px; font-size: 22px; font-weight: 600; color: #B9BBC1; filter: blur(1.5px)">Cancellation fee review</div>
+<div style="position: absolute; top: 112px; left: 22px; right: 22px; font-size: 13px; line-height: 1.6; color: #CACACE; filter: blur(1.5px)">The driver never arrived, but I was charged a $6.50 cancellation fee. My pickup landmark was the north entrance.</div>
+<div style="position: absolute; inset: 0; background: rgba(10,10,10,0.3)"></div>
+<div class="sheet" style="position: absolute; left: 0; right: 0; bottom: 0; height: 534px; background: #FFF; border-radius: 26px 26px 0 0; padding: 26px 24px; box-sizing: border-box; transform: translateY({{confirmY}}%)">
+<div style="width: 40px; height: 4px; border-radius: 2px; background: #DADADD; margin: -12px auto 18px"></div>
+<div style="font-size: 9px; letter-spacing: 0.1em; color: #5F6570">YOU’RE IN CONTROL</div>
+<div style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin-top: 8px">Review your adjustment</div>
+<div style="font-size: 50px; font-weight: 600; letter-spacing: -0.03em; margin-top: 18px">$6.50</div>
+<p style="margin: 14px 0 0; font-size: 13px; line-height: 1.6; color: #5F6570">I can see your correction to the south entrance and your supporting note. I recommend waiving the $6.50 cancellation fee.</p>
+<div style="margin-top: 20px; height: 46px; border-radius: 12px; background: #0A0A0A; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500">Confirm adjustment ✓</div>
+<div style="margin-top: 10px; height: 46px; border-radius: 12px; background: #F4F4F5; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500">Not now</div>
+<div style="margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: #F4F4F5; font-size: 11px; line-height: 1.5; color: #5F6570">Confirming records a simulated adjustment. No money moves.</div>
+</div>
+</div>
+
+<div class="scn" style="position: absolute; inset: 0; opacity: {{sc.resolved}}; transform: translateX({{sx.resolved}}px)">
+<div style="position: absolute; top: 62px; left: 22px; right: 22px; font-size: 10px; letter-spacing: 0.06em; color: #5F6570">KU-3D84BCD5</div>
+<div style="position: absolute; top: 84px; left: 22px; right: 22px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 24px; font-weight: 600; letter-spacing: -0.03em">Cancellation fee review</span>
+<span style="align-self: flex-start; padding: 3px 10px; border-radius: 999px; background: #F1F1F2; font-size: 11px">● Resolved</span>
+<span style="font-size: 13px; line-height: 1.6; color: #5F6570">The driver never arrived, but I was charged a $6.50 cancellation fee. My pickup landmark was the south entrance.</span>
+<div style="display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding: 16px; border-radius: 14px; border: 1px solid #E7E7E9; background: #FAFAFA"><span style="width: 30px; height: 30px; border-radius: 50%; background: #0A0A0A; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 14px">✓</span><span style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 9px; letter-spacing: 0.1em; color: #5F6570">YOUR OUTCOME</span><span style="font-size: 17px; font-weight: 600">$6.50 demo adjustment recorded.</span><span style="font-size: 12px; line-height: 1.5; color: #5F6570">No real money moved. Your full history remains available.</span></span></div>
+<span style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-top: 6px"><span>Your trip</span><span style="font-size: 12px; font-weight: 500">Details ›</span></span>
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-radius: 12px; background: #F4F4F5"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 600">River North</span><span style="font-size: 11px; color: #5F6570">Oct 20, 2026 · Canceled</span></span><span style="font-size: 13px; font-weight: 600">$6.50</span></div>
+<span style="font-size: 14px; font-weight: 600; margin-top: 6px">What we’ve checked</span>
+<div style="display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; font-size: 13px"><span>✓</span><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500">Trip record</span><span style="font-size: 12px; color: #5F6570">The trip was canceled before any ride took place.</span></span></div>
+<div style="display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; font-size: 13px"><span>✓</span><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500">Payment record</span><span style="font-size: 12px; color: #5F6570">Settled $6.50, adjustment confirmed by the rider.</span></span></div>
+</div>
+</div>
+
+<div class="tap" style="position: absolute; left: {{tap.x}}px; top: {{tap.y}}px; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(10,10,10,0.07); border: 2px solid rgba(10,10,10,0.35); opacity: {{tap.o}}; transform: scale({{tap.s}}); z-index: 10; pointer-events: none"></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; justify-content: space-between; gap: 28px; padding: 40px 0 4px">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: {{t.muted}}">{{cur.n}} / 08 · {{cur.who}}</span>
+<h3 style="margin: 0; font-weight: 500; font-size: 36px; line-height: 1.12; letter-spacing: -0.035em">{{cur.k}}</h3>
+<p style="margin: 0; max-width: 460px; font-size: 17px; line-height: 1.65; font-weight: 300">{{cur.behind}}</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px; border-top: 1px solid {{t.line}}; padding-top: 16px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="8"><div class="step" style="position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 10px 12px; border-radius: 8px; background: {{s.bg}}; color: {{s.c}}; font-size: 14px; overflow: hidden"><span style="font-family: 'Geist Mono', monospace; font-size: 11px; color: {{s.nc}}">{{s.n}}</span><span>{{s.k}}</span><span style="font-family: 'Geist Mono', monospace; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: {{t.muted}}">{{s.who}}</span><span style="position: absolute; left: 0; bottom: 0; height: 2px; width: {{s.p}}%; background: {{t.ink}}"></span></div></sc-for>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section style="padding: 56px 0 0">
+<div style="display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 440px); gap: 20px; align-items: end; padding-top: 20px; border-top: 1px solid {{t.line}}">
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: {{t.muted}}; padding-bottom: 6px">02</span>
+<h2 style="margin: 0; font-weight: 500; font-size: 34px; line-height: 1.1; letter-spacing: -0.035em">Architecture</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; font-weight: 300; color: {{t.muted}}">Three requests from the walkthrough, traced through the services that handle them.</p>
+</div>
+<div style="margin-top: 20px; border: 1px solid {{t.line}}; border-radius: 14px; background: {{t.card}}; overflow: hidden">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid {{t.line}}">
+<sc-for list="{{explain}}" as="e" hint-placeholder-count="3"><div class="col" style="position: relative; padding: 20px 24px 22px; border-left: 1px solid {{e.bl}}; display: flex; flex-direction: column; gap: 8px; opacity: {{e.o}}"><span style="font-family: 'Geist Mono', monospace; font-size: 11px; color: {{e.nc}}">{{e.steps}}</span><span style="font-size: 16px; font-weight: 500">{{e.k}}</span><p style="margin: 0; font-size: 14px; line-height: 1.65; font-weight: 300; color: {{t.muted}}">{{e.v}}</p><span style="position: absolute; left: 0; bottom: -1px; height: 2px; width: {{e.p}}%; background: #0A0A0A"></span></div></sc-for>
+</div>
+<canvas ref="{{setArch}}" style="display: block; width: 100%; height: 490px; margin: 8px 0 4px" role="img" aria-label="Five layers: client, API, services, evidence, storage. A request moves through them for a rider question, a correction and a confirmed adjustment."></canvas>
+</div>
+</section>
+
+<section style="padding: 56px 0 0">
+<div style="display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 440px); gap: 20px; align-items: end; padding-top: 20px; border-top: 1px solid {{t.line}}">
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: {{t.muted}}; padding-bottom: 6px">03</span>
+<h2 style="margin: 0; font-weight: 500; font-size: 34px; line-height: 1.1; letter-spacing: -0.035em">Evaluation</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; font-weight: 300; color: {{t.muted}}">Synthetic disputes replayed through the full API, memory, Chroma and MCP stack. Each step is scored against an expected outcome.</p>
+</div>
+<div style="margin-top: 20px; border: 1px solid {{t.line}}; border-radius: 14px; background: {{t.card}}; overflow: hidden">
+<div style="display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr)">
+<div style="padding: 20px 24px 8px; border-right: 1px solid {{t.line}}; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 15px">Memory comparison</span>
+<span style="font-size: 13px; line-height: 1.5; color: {{t.muted}}">The same 2,000 dialogues with stored claims and with only the last four rider rounds. One grain is five dialogues.</span>
+<canvas ref="{{setGlass}}" style="display: block; width: 100%; height: 430px; margin-top: 6px" role="img" aria-label="Two hourglasses of 2,000 dialogues. With stored claims all 2,000 complete. With the last four rider rounds 1,340 complete and 660 lose an earlier claim."></canvas>
+</div>
+<div style="padding: 4px 28px; display: flex; flex-direction: column; justify-content: center">
+<sc-for list="{{evalRows}}" as="r" hint-placeholder-count="3"><div class="erow" style="padding: 26px 0; border-top: 1px solid {{r.bt}}"><span style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 16px">{{r.k}}</span><span style="font-size: 13px; line-height: 1.5; color: {{t.muted}}">{{r.d}}</span></span><span style="text-align: right; font-family: 'Geist Mono', monospace; font-size: 15px">{{r.v}}</span></div></sc-for>
+</div>
+</div>
+<div style="padding: 14px 24px; border-top: 1px solid {{t.line}}; font-family: 'Geist Mono', monospace; font-size: 11px; line-height: 1.7; color: {{t.muted}}">Contract, context and audit: 100 dialogues from 50 paired worlds, agent on a local Qwen3 4B through an Anthropic-compatible client. Memory comparison: deterministic model adapter over all 2,000 dialogues.</div>
+</div>
+</section>
+
+<footer style="margin-top: 56px; padding: 28px 0 48px; border-top: 1px solid {{t.line}}; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-size: 14px; color: {{t.muted}}">
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px">© 2026 Lucia Huang</span>
+<span style="display: flex; flex-wrap: wrap; gap: 24px"><a href="https://github.com/lucia-huang7" target="_blank" rel="noopener" style="text-decoration: none; padding: 8px 0">GitHub</a><a href="https://www.linkedin.com/in/manshu-huang/" target="_blank" rel="noopener" style="text-decoration: none; padding: 8px 0">LinkedIn</a><a href="mailto:huangms@uchicago.edu" style="text-decoration: none; padding: 8px 0">huangms@uchicago.edu</a></span>
+</footer>
+
+</div>
+</div>
+</template>
+<script>
+class DCLogic{constructor(p){this.props=p||{};this.state={};}setState(x){Object.assign(this.state,x);if(this.__r)this.__r();}}
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.still = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.state = { v: 0 };
+    this.STEPS = [
+      { k: 'Trip selection', who: 'Rider', behind: 'Help opened from a trip links the new case to that trip record.' },
+      { k: 'Dispute message', who: 'Rider', behind: 'The message opens a case. The rider’s account is stored as claims, separate from trip facts. Before replying, the agent reads the trip, the billing record and the applicable policy.' },
+      { k: 'Correction', who: 'Rider', behind: 'The pickup claim moves to version 2. Version 1 remains in the case history, and later replies use version 2.' },
+      { k: 'Policy explanation', who: 'Rider', behind: 'The reply cites the policy clause it relies on. Conflicting accounts require human review, so no adjustment is offered at this point.' },
+      { k: 'Specialist handoff', who: 'Specialist', behind: 'The specialist receives the same case, including the conversation, current claims and evidence.' },
+      { k: 'Proposed adjustment', who: 'Specialist', behind: 'The amount is checked against policy and the billing record and stored as a proposal. No payment is made.' },
+      { k: 'Rider confirmation', who: 'Rider', behind: 'Confirmation carries a request ID and the case revision shown on screen. A repeated tap returns the first result, and a stale screen is refused.' },
+      { k: 'Resolution', who: 'Rider', behind: 'Adjustment, resolution and receipt commit in one SQLite transaction. Search indexes are updated from an outbox.' }
+    ];
+    this.TXT = {
+      m1: 'The driver never arrived, but I was charged a $6.50 cancellation fee. My pickup landmark was the north entrance.',
+      a1: 'I checked the payment records: settled fare $6.50, pending authorization $0.00. The independent trip record matches. No payment action was performed by this analysis. Human review remains available with your full case history.',
+      m2: 'Actually, my pickup landmark was the south entrance, not the north entrance. Please keep this correction with my case.',
+      upd: 'I added this to the same case. Your earlier explanation and trip details are preserved. No payment action has been taken.',
+      d1: 'I can see your correction to the south entrance and your supporting note. I recommend waiving the $6.50 cancellation fee.'
+    };
+    this.BEATS = [
+      { s: 0, set: { scene: 'trips' }, d: 3200 },
+      { s: 0, tap: [195, 343], set: { hlTrip: true }, d: 1900 },
+      { s: 1, set: { scene: 'chat' }, d: 1600 },
+      { s: 1, type: 'm1', d: 5400 },
+      { s: 1, set: { m1: true }, d: 1300 },
+      { s: 1, set: { chk: true }, d: 2600 },
+      { s: 1, set: { chk: false, a1: true }, d: 6000 },
+      { s: 2, type: 'm2', d: 5200 },
+      { s: 2, set: { m2: true }, d: 1300 },
+      { s: 2, set: { upd: true }, d: 6000 },
+      { s: 3, tap: [289, 706], d: 1900 },
+      { s: 3, set: { sheet: true }, d: 6600 },
+      { s: 3, set: { sheet: false }, d: 1400 },
+      { s: 3, tap: [101, 706], d: 1900 },
+      { s: 3, set: { review: true, toast: true }, d: 3600 },
+      { s: 4, set: { scene: 'desk', toast: false }, d: 3200 },
+      { s: 4, tap: [195, 300], set: { hlDesk: true }, d: 1900 },
+      { s: 4, set: { scene: 'case' }, d: 6400 },
+      { s: 5, type: 'd1', d: 5600 },
+      { s: 5, tap: [195, 743], d: 1900 },
+      { s: 5, set: { proposed: true }, d: 3600 },
+      { s: 6, set: { scene: 'confirm' }, d: 5200 },
+      { s: 6, tap: [195, 594], d: 1900 },
+      { s: 7, set: { scene: 'resolved' }, d: 7800 }
+    ];
+    this.LOOP = this.BEATS.reduce((a, x) => a + x.d, 0);
+    this.b = this.still ? this.BEATS.length - 1 : 0;
+    this.el = this.still ? 1e9 : 0;
+    this.lastTap = [195, 343];
+    this.initArch();
+    this.initGlass();
+  }
+  theme() {
+    const light = (this.props.theme ?? 'light') !== 'dark';
+    return light
+      ? { bg: '#FFFFFF', card: '#FFFFFF', ink: '#0A0A0A', muted: '#6E6A63', line: '#ECE7DF', line2: '#D6CEC1', track: '#F5F0E8', soft: '#F8F5F0', acc: '#7D6532' }
+      : { bg: '#07080B', card: '#0A0C11', ink: '#F2F3F5', muted: '#9097A3', line: '#1A1D24', line2: '#2A2F3A', track: '#11141B', soft: '#0E1117', acc: '#3A9BFF' };
+  }
+  initArch() {
+    const N = {
+      rider: { x: 250, y: 50, k: 'Rider app', s: 'Vue' },
+      desk: { x: 600, y: 50, k: 'Specialist desk', s: 'Vue' },
+      api: { x: 425, y: 140, k: 'FastAPI', s: 'identity · request ID · revision' },
+      ctx: { x: 150, y: 230, k: 'Case context', s: 'restores case', rt: 1 },
+      intent: { x: 282, y: 230, k: 'Intent', s: 'rules · vectors', rt: 1 },
+      exec: { x: 414, y: 230, k: 'Agent executor', s: 'model + tools', rt: 1 },
+      comp: { x: 546, y: 230, k: 'Composer', s: 'cites records', rt: 1 },
+      act: { x: 680, y: 230, k: 'Case actions', s: 'deterministic' },
+      bill: { x: 290, y: 320, k: 'Billing', s: 'read-only tools' },
+      mcp: { x: 410, y: 320, k: 'Trip service', s: 'MCP · own process' },
+      rag: { x: 535, y: 320, k: 'Policy RAG', s: 'versioned clauses' },
+      sql: { x: 330, y: 410, k: 'SQLite', s: 'case · claims · outbox' },
+      chroma: { x: 580, y: 410, k: 'Chroma', s: 'policy · memory' }
+    };
+    this.N = N;
+    this.BANDS = [['Client', 50], ['API', 140], ['Services', 230], ['Evidence', 320], ['Storage', 410]];
+    const H = (f, t, cap, tag) => ({ f, t, cap, tag });
+    this.TRACES = [
+      { k: 'A rider asks about the charge', col: 0, hops: [
+        H('rider', 'api', 'The message arrives with the rider’s identity and a request ID.'),
+        H('api', 'ctx', 'Case context loads the open case for this rider.'),
+        H('ctx', 'sql', 'Summary, recent turns and current claims are restored.', ['sql', 'claims restored']),
+        H('sql', 'ctx'),
+        H('ctx', 'intent', 'Intent is resolved by rules first, then vectors, then the model.'),
+        H('intent', 'exec', 'The executor decides which records it has to read.'),
+        H('exec', 'bill', 'Billing record: settled $6.50, pending $0.00.', ['bill', 'settled $6.50']),
+        H('bill', 'exec'),
+        H('exec', 'mcp', 'The trip is read again from a separate MCP process.', ['mcp', 'canceled']),
+        H('mcp', 'exec'),
+        H('exec', 'rag', 'Policy RAG retrieves the clause for conflicting accounts.'),
+        H('rag', 'chroma', null, ['chroma', 'policy v1']),
+        H('chroma', 'rag'),
+        H('rag', 'exec'),
+        H('exec', 'comp', 'The composer fills amounts from the records and cites the clause.'),
+        H('comp', 'api'),
+        H('api', 'rider', 'The reply reaches the rider. No payment action is taken.')
+      ] },
+      { k: 'The rider corrects the pickup point', col: 1, hops: [
+        H('rider', 'api', '“Actually, the south entrance.” The message lands on the same case.'),
+        H('api', 'ctx', 'Case context restores the case and its claims.'),
+        H('ctx', 'sql', 'The pickup claim moves to version 2. Version 1 stays in the history.', ['sql', 'landmark v1 → v2']),
+        H('sql', 'chroma', 'The memory index catches up afterwards from the outbox.', ['chroma', 'memory']),
+        H('sql', 'ctx'),
+        H('ctx', 'comp', 'The reply confirms version 2 and keeps the earlier explanation.'),
+        H('comp', 'api'),
+        H('api', 'rider'),
+        H('desk', 'api', 'Later, a specialist opens the case from the review queue.'),
+        H('api', 'ctx'),
+        H('ctx', 'sql', 'The same case is restored, with claim version 2 and the full history.', ['ctx', 'claims v2']),
+        H('sql', 'ctx'),
+        H('ctx', 'api'),
+        H('api', 'desk', 'The specialist starts from everything the rider already said.')
+      ] },
+      { k: 'A specialist proposes $6.50 and the rider confirms', col: 2, dim: true, hops: [
+        H('desk', 'api', 'The proposal carries a request ID and the case revision on screen.'),
+        H('api', 'act', 'Case actions checks the amount against policy and the billing record. No model call.', ['act', '$6.50 ≤ settled']),
+        H('act', 'sql', 'The proposal is stored. Nothing is paid yet.', ['sql', 'proposal pending']),
+        H('sql', 'act'),
+        H('act', 'api'),
+        H('api', 'rider', 'The rider sees the amount and confirms it.'),
+        H('rider', 'api', 'Confirmation repeats the request ID. A repeated tap returns the first result.', ['api', 'same request ID']),
+        H('api', 'act', 'A screen showing an old revision is refused.'),
+        H('act', 'sql', 'Adjustment, resolution and receipt commit in one transaction.', ['sql', 'committed']),
+        H('sql', 'chroma', 'Indexes catch up from the outbox afterwards.')
+      ] }
+    ];
+    this.TRACES.forEach((tr) => tr.hops.forEach((h) => {
+      h.pts = this.route(h.f, h.t);
+      let L = 0; for (let i = 1; i < h.pts.length; i++) L += Math.hypot(h.pts[i][0] - h.pts[i - 1][0], h.pts[i][1] - h.pts[i - 1][1]);
+      h.len = L; h.mv = Math.max(800, L / 0.2); h.dw = h.cap ? 1900 : h.tag ? 800 : 150;
+    }));
+    const seen = new Set(); this.EDGES = [];
+    this.TRACES.forEach((tr) => tr.hops.forEach((h) => { const k = [h.f, h.t].sort().join('|'); if (!seen.has(k) && this.N[h.f].y !== this.N[h.t].y) { seen.add(k); this.EDGES.push(h.pts); } }));
+    this.at = { tr: 0, hop: 0, ms: 0, phase: 'run', fade: 0 };
+  }
+  route(fk, tk) {
+    const a = this.N[fk], b = this.N[tk], out = [], n = 40;
+    if (a.y === b.y) {
+      const cy = a.y - Math.min(40, 14 + Math.abs(b.x - a.x) * 0.1);
+      for (let i = 0; i <= n; i++) { const u = i / n; out.push([(1 - u) * (1 - u) * a.x + 2 * u * (1 - u) * ((a.x + b.x) / 2) + u * u * b.x, (1 - u) * (1 - u) * a.y + 2 * u * (1 - u) * cy + u * u * b.y]); }
+      return out;
+    }
+    const dy = b.y - a.y, c1 = [a.x, a.y + 0.55 * dy], c2 = [b.x, b.y - 0.55 * dy];
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, v = 1 - u;
+      out.push([v * v * v * a.x + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * b.x, v * v * v * a.y + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * b.y]);
+    }
+    return out;
+  }
+  stepArch(dt) {
+    const A = this.at, tr = this.TRACES[A.tr];
+    A.ms += dt;
+    if (A.phase === 'run') {
+      const h = tr.hops[A.hop];
+      if (A.ms >= h.mv + h.dw) { A.ms = 0; A.hop += 1; if (A.hop >= tr.hops.length) { A.hop = tr.hops.length - 1; A.phase = 'hold'; } }
+    } else if (A.phase === 'hold') {
+      if (A.ms >= 3400) { A.ms = 0; A.phase = 'fade'; }
+    } else if (A.ms >= 900) {
+      A.ms = 0; A.phase = 'run'; A.hop = 0; A.tr = (A.tr + 1) % this.TRACES.length;
+    }
+  }
+  along(pts, f) {
+    let L = 0; const seg = [];
+    for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); L += l; }
+    let d = f * L; const out = [pts[0]];
+    for (let i = 0; i < seg.length; i++) {
+      if (d <= seg[i]) { const u = seg[i] ? d / seg[i] : 0; out.push([pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u]); return out; }
+      d -= seg[i]; out.push(pts[i + 1]);
+    }
+    return out;
+  }
+  canvasCtx(cv, lw, lh) {
+    const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+    if (!r.width) return null;
+    if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+    const ctx = cv.getContext('2d'), s = Math.min(r.width / lw, r.height / lh);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
+    ctx.translate((r.width - lw * s) / 2, (r.height - lh * s) / 2); ctx.scale(s, s);
+    return ctx;
+  }
+  rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  wrap(ctx, text, w) {
+    const words = text.split(' '), lines = []; let cur = '';
+    words.forEach((wd) => { const tst = cur ? cur + ' ' + wd : wd; if (ctx.measureText(tst).width > w && cur) { lines.push(cur); cur = wd; } else cur = tst; });
+    if (cur) lines.push(cur); return lines;
+  }
+  drawArch() {
+    const cv = this.archCv; if (!cv) return;
+    const ctx = this.canvasCtx(cv, 1100, 480); if (!ctx) return;
+    const t = this.theme(), N = this.N, A = this.at, tr = this.TRACES[A.tr], GOLD = '#B59A5B';
+    const fadeA = A.phase === 'fade' ? 1 - A.ms / 900 : 1;
+    const ease = (x) => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+    const line = (pts, upto) => { ctx.beginPath(); pts.forEach((p, j) => j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); };
+    ctx.textBaseline = 'middle';
+    this.BANDS.forEach(([k, y]) => {
+      ctx.strokeStyle = t.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(110, y); ctx.lineTo(712, y); ctx.stroke();
+      ctx.fillStyle = t.muted; ctx.font = "500 10.5px 'Geist Mono', monospace"; ctx.textAlign = 'left';
+      ctx.letterSpacing = '1.5px'; ctx.fillText(k.toUpperCase(), 0, y); ctx.letterSpacing = '0px';
+    });
+    ctx.strokeStyle = '#E4DCCF'; ctx.lineWidth = 0.8; this.EDGES.forEach((p) => line(p));
+    const done = A.phase === 'run' ? A.hop : tr.hops.length;
+    const visited = new Set(), tags = {};
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.globalAlpha = fadeA; ctx.strokeStyle = GOLD; ctx.lineWidth = 1.6;
+    for (let i = 0; i < done; i++) { const h = tr.hops[i]; visited.add(h.f); visited.add(h.t); if (h.tag) tags[h.tag[0]] = h.tag[1]; line(h.pts); }
+    let head = null, trail = [], curNode = null;
+    if (A.phase === 'run') {
+      const h = tr.hops[A.hop], f = ease(Math.min(1, A.ms / h.mv)), part = this.along(h.pts, f);
+      visited.add(h.f); ctx.lineWidth = 2; line(part);
+      head = part[part.length - 1];
+      [0.05, 0.1].forEach((d) => { if (f - d > 0 && f < 1) { const q = this.along(h.pts, f - d); trail.push(q[q.length - 1]); } });
+      if (f >= 1) { visited.add(h.t); curNode = h.t; if (h.tag) tags[h.tag[0]] = h.tag[1]; head = null; }
+    } else curNode = tr.hops[tr.hops.length - 1].t;
+    ctx.globalAlpha = 1;
+    Object.entries(N).forEach(([key, n]) => {
+      const dim = tr.dim && n.rt, on = visited.has(key);
+      ctx.globalAlpha = dim ? 0.3 : 1;
+      if (key === curNode && fadeA > 0.05) { ctx.globalAlpha = fadeA; ctx.strokeStyle = GOLD; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(n.x, n.y, 11, 0, Math.PI * 2); ctx.stroke(); ctx.drawImage(this.bead(), n.x - 7, n.y - 7, 14, 14); ctx.globalAlpha = dim ? 0.3 : 1; }
+      else { ctx.beginPath(); ctx.arc(n.x, n.y, 4.5, 0, Math.PI * 2); ctx.fillStyle = on ? this.mix('#FFFFFF', '#0A0A0A', fadeA) : '#FFFFFF'; ctx.fill(); ctx.strokeStyle = on ? this.mix('#CFC6B7', '#0A0A0A', fadeA) : '#CFC6B7'; ctx.lineWidth = 1; ctx.stroke(); }
+      ctx.font = "500 12.5px Geist, system-ui, sans-serif"; ctx.textAlign = 'center';
+      const w1 = ctx.measureText(n.k).width; ctx.font = "10px 'Geist Mono', monospace"; const w2 = ctx.measureText(n.s).width;
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(n.x - Math.max(w1, w2) / 2 - 3, n.y + 12, Math.max(w1, w2) + 6, 28);
+      ctx.fillStyle = on || key === curNode ? t.ink : '#3A3631'; ctx.font = "500 12.5px Geist, system-ui, sans-serif"; ctx.fillText(n.k, n.x, n.y + 19);
+      ctx.fillStyle = t.muted; ctx.font = "10px 'Geist Mono', monospace"; ctx.fillText(n.s, n.x, n.y + 34);
+      if (tags[key]) { ctx.globalAlpha = fadeA * (dim ? 0.3 : 1); ctx.fillStyle = t.acc; ctx.font = "500 10.5px 'Geist Mono', monospace"; const tw = ctx.measureText(tags[key]).width; ctx.fillStyle = '#FFFFFF'; ctx.fillRect(n.x - tw / 2 - 4, n.y - 26, tw + 8, 15); ctx.fillStyle = t.acc; ctx.fillText(tags[key], n.x, n.y - 18); }
+    });
+    ctx.globalAlpha = 1;
+    if (head) {
+      trail.forEach((p, i) => { ctx.globalAlpha = 0.45 - i * 0.2; ctx.drawImage(this.bead(), p[0] - 5, p[1] - 5, 10, 10); });
+      ctx.globalAlpha = 1; ctx.drawImage(this.bead(), head[0] - 6.5, head[1] - 6.5, 13, 13);
+    }
+    ctx.strokeStyle = t.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(760, 20); ctx.lineTo(760, 460); ctx.stroke();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = t.muted; ctx.font = "500 10.5px 'Geist Mono', monospace"; ctx.letterSpacing = '1.5px'; ctx.fillText('TRACE LOG', 792, 34); ctx.letterSpacing = '0px';
+    const rows = []; const lastI = A.phase === 'run' ? A.hop : tr.hops.length - 1;
+    tr.hops.forEach((h, i) => { if (i <= lastI && h.cap) rows.push({ cap: h.cap, i }); });
+    ctx.font = "13px Geist, system-ui, sans-serif";
+    const W = 262, LH = 19, GAP = 14, top = 58, bottom = 462;
+    const laid = rows.map((r) => ({ ...r, lines: this.wrap(ctx, r.cap, W) }));
+    let total = laid.reduce((s, r) => s + r.lines.length * LH + GAP, 0);
+    let y = top + Math.min(0, bottom - top - total);
+    ctx.save(); ctx.beginPath(); ctx.rect(780, top - 14, 320, bottom - top + 14); ctx.clip();
+    laid.forEach((r, k) => {
+      const last = k === laid.length - 1, appear = last && A.phase === 'run' && tr.hops[A.hop].cap ? Math.min(1, A.ms / 600) : 1;
+      ctx.globalAlpha = fadeA * appear * (y < top ? Math.max(0, 1 - (top - y) / 40) : 1);
+      ctx.fillStyle = last ? t.acc : '#B4ACA0'; ctx.font = "500 11px 'Geist Mono', monospace"; ctx.fillText(String(k + 1).padStart(2, '0'), 792, y + 13);
+      ctx.fillStyle = last ? t.ink : '#8A847B'; ctx.font = "13px Geist, system-ui, sans-serif";
+      r.lines.forEach((ln, j) => ctx.fillText(ln, 822, y + 13 + j * LH));
+      y += r.lines.length * LH + GAP;
+    });
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+  mix(a, b, f) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b);
+    return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * f)).join(',') + ')';
+  }
+  initGlass() {
+    const G = { cx: [140, 400], y0: 34, yN: 194, y1: 354, hw: 84, n: 400, run: 17000, hold: 5500, fadeT: 1200 };
+    const hwAt = (y) => {
+      const top = y < G.yN, u = top ? (y - G.y0) / (G.yN - G.y0) : (G.y1 - y) / (G.y1 - G.yN);
+      const k = Math.pow(Math.max(0, u), 2.4);
+      return G.hw - (G.hw - 5) * k;
+    };
+    G.hwAt = hwAt;
+    const sp = 6.6, cand = (lo, hi) => { const out = []; let row = 0; for (let y = lo; y <= hi; y += sp * 0.87, row++) { const off = row % 2 ? sp / 2 : 0; for (let x = -G.hw + off; x <= G.hw; x += sp) if (Math.abs(x) < hwAt(y) - 5) out.push([x, y]); } return out; };
+    let top = cand(G.y0 + 10, G.yN - 14).sort((a, b) => b[1] - a[1]).slice(0, G.n);
+    top.sort((a, b) => (a[1] + 0.7 * Math.abs(a[0])) - (b[1] + 0.7 * Math.abs(b[0])));
+    let bot = cand(G.yN + 14, G.y1 - 7).sort((a, b) => ((G.y1 - a[1]) + 0.9 * Math.abs(a[0])) - ((G.y1 - b[1]) + 0.9 * Math.abs(b[0]))).slice(0, G.n);
+    G.top = top; G.bot = bot;
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const idx = [...Array(G.n).keys()]; for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    G.fail = new Set(idx.slice(0, 132));
+    G.jit = idx.map(() => rnd() - 0.5);
+    this.G = G; this.gt = 0;
+  }
+  bead() {
+    if (this._bead) return this._bead;
+    const c = document.createElement('canvas'), n = 32; c.width = c.height = n;
+    const g = c.getContext('2d'), r = n / 2;
+    const gr = g.createRadialGradient(r * 0.72, r * 0.68, r * 0.08, r, r, r * 0.98);
+    gr.addColorStop(0, '#FBF1D6'); gr.addColorStop(0.28, '#E3C987'); gr.addColorStop(0.68, '#BC9A52'); gr.addColorStop(1, '#7E6128');
+    g.fillStyle = gr; g.beginPath(); g.arc(r, r, r * 0.96, 0, Math.PI * 2); g.fill();
+    return (this._bead = c);
+  }
+  drawGlass() {
+    const cv = this.glassCv; if (!cv) return;
+    const ctx = this.canvasCtx(cv, 540, 430); if (!ctx) return;
+    const t = this.theme(), G = this.G, T = this.gt, dt = G.run / G.n;
+    const fadeA = T > G.run + G.hold ? Math.max(0, 1 - (T - G.run - G.hold) / G.fadeT) : 1;
+    const released = Math.max(0, Math.min(G.n, G.top.length, G.bot.length, Math.floor(T / dt)));
+    const fallMs = (ty) => 380 + 260 * Math.sqrt(Math.max(0, ty - G.yN) / 160);
+    const sand = '#DDD1BC';
+    G.cx.forEach((cx, gi) => {
+      ctx.lineWidth = 1.2; ctx.strokeStyle = '#B59A5B';
+      ctx.beginPath();
+      for (let y = G.y0; y <= G.y1; y += 2) ctx.lineTo(cx - G.hwAt(y), y);
+      for (let y = G.y1; y >= G.y0; y -= 2) ctx.lineTo(cx + G.hwAt(y), y);
+      ctx.closePath(); ctx.stroke();
+      ctx.fillStyle = t.ink; this.rr(ctx, cx - G.hw - 12, G.y0 - 8, 2 * G.hw + 24, 6, 2); ctx.fill(); this.rr(ctx, cx - G.hw - 12, G.y1 + 2, 2 * G.hw + 24, 6, 2); ctx.fill();
+      ctx.globalAlpha = fadeA === 1 ? 1 : 1;
+      for (let i = released; i < G.top.length; i++) { const [x, y] = G.top[i]; ctx.fillStyle = sand; ctx.beginPath(); ctx.arc(cx + x, y, 2.5, 0, Math.PI * 2); ctx.fill(); }
+      let ok = 0, bad = 0;
+      ctx.globalAlpha = fadeA;
+      for (let i = 0; i < released; i++) {
+        const [tx, ty] = G.bot[i], fail = gi === 1 && G.fail.has(i), age = T - i * dt, fm = fallMs(ty);
+        let x = cx + tx, y = ty;
+        if (age < fm) { const u = age / fm; y = G.yN + (ty - G.yN) * u * u; x = cx + G.jit[i] * 2 + (tx - G.jit[i] * 2) * Math.pow(u, 3); }
+        else if (fail) bad++; else ok++;
+        if (fail) { ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.strokeStyle = '#BDB19C'; ctx.lineWidth = 1; ctx.stroke(); }
+        else ctx.drawImage(this.bead(), x - 3.2, y - 3.2, 6.4, 6.4);
+      }
+      ctx.globalAlpha = 1;
+      if (T >= G.run + G.hold) { ok = gi === 1 ? 268 : 400; bad = gi === 1 ? 132 : 0; }
+      const fmt = (v) => (v * 5).toLocaleString('en-US');
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = t.ink; ctx.font = "500 14px Geist, system-ui, sans-serif"; ctx.fillText(gi ? 'Last four rider rounds' : 'Stored claims', cx, 386);
+      ctx.font = "13px 'Geist Mono', monospace"; ctx.fillStyle = t.acc; ctx.fillText(fmt(ok) + ' completed', cx, 406);
+      if (gi) { ctx.fillStyle = t.muted; ctx.fillText(fmt(bad) + ' lost an earlier claim', cx, 424); }
+    });
+  }
+  componentDidMount() {
+    if (this.still) { this.gt = this.G.run + 1; this.at = { tr: 0, hop: this.TRACES[0].hops.length - 1, ms: 0, phase: 'hold', fade: 0 }; this.drawArch(); this.drawGlass(); setTimeout(() => { this.drawArch(); this.drawGlass(); }, 300); return; }
+    this.vis = { arch: true, glass: true };
+    if (typeof IntersectionObserver !== 'undefined') {
+      this.io = new IntersectionObserver((es) => es.forEach((e) => { if (e.target === this.archCv) this.vis.arch = e.isIntersecting; if (e.target === this.glassCv) this.vis.glass = e.isIntersecting; }), { threshold: 0.25 });
+      setTimeout(() => { if (this.archCv) this.io.observe(this.archCv); if (this.glassCv) this.io.observe(this.glassCv); }, 0);
+    }
+    let last = performance.now(), acc = 0;
+    const loop = (now) => {
+      this.raf = requestAnimationFrame(loop);
+      const dt = Math.max(0, Math.min(64, now - last)); last = now;
+      if (this.vis.arch) this.stepArch(dt);
+      if (this.vis.glass) { this.gt += dt; if (this.gt > this.G.run + this.G.hold + this.G.fadeT + 400) this.gt = 0; }
+      this.el += dt;
+      while (this.el >= this.BEATS[this.b].d) { this.el -= this.BEATS[this.b].d; this.b = (this.b + 1) % this.BEATS.length; }
+      acc += dt;
+      if (acc >= 90) { acc = 0; this.setState({ v: this.state.v + 1 }); }
+      this.drawArch(); this.drawGlass();
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); if (this.io) this.io.disconnect(); }
+  phone() {
+    const st = { scene: 'trips', typed: {} };
+    for (let i = 0; i <= this.b; i++) {
+      const bt = this.BEATS[i];
+      if (bt.set) Object.assign(st, bt.set);
+      if (bt.type) st.typed[bt.type] = i < this.b ? 1 : Math.min(1, this.el / (bt.d * 0.82));
+    }
+    const cur = this.BEATS[this.b];
+    if (cur.tap) this.lastTap = cur.tap;
+    st.tap = !!cur.tap && this.el > 250;
+    st.typing = cur.type && this.el < cur.d * 0.82 + 100 ? cur.type : null;
+    return st;
+  }
+  renderVals() {
+    const t = this.theme(), P = this.phone(), stepIdx = this.BEATS[this.b].s, cur = this.STEPS[stepIdx];
+    if (!this.setArch) { this.setArch = (el) => { this.archCv = el; }; this.setGlass = (el) => { this.glassCv = el; }; }
+    const cut = (k) => { const full = this.TXT[k], f = P.typed[k] ?? 0; return full.slice(0, Math.round(full.length * f)); };
+    const bub = (on, h) => ({ h: on ? h : 0, o: on ? 1 : 0 });
+    const order = ['trips', 'chat', 'desk', 'case', 'confirm', 'resolved'], ci = order.indexOf(P.scene);
+    const sc = {}, sx = {}; order.forEach((k, i) => { sc[k] = i === ci ? 1 : 0; sx[k] = i === ci ? 0 : i < ci ? -40 : 40; });
+    const typingInput = P.typing === 'm1' || P.typing === 'm2';
+    const raw = P.typing === 'm1' ? cut('m1') : P.typing === 'm2' ? cut('m2') : '', inputText = raw.length > 36 ? '…' + raw.slice(-36) : raw;
+    const trips = [
+      { k: 'River North', when: 'Oct 20, 2026 · 9:42 PM', tag: 'Standard · Canceled', p: '$6.50', help: 'Charged for a canceled trip?', y: 246, hl: P.hlTrip && P.scene === 'trips' ? '#F1F1F2' : '#FFFFFF' },
+      { k: 'O’Hare Airport', when: 'Oct 19, 2026 · 7:15 AM', tag: 'Comfort', p: '$48.20', help: 'Get help with this trip', y: 378, hl: '#FFFFFF' },
+      { k: 'Art Institute', when: 'Oct 17, 2026 · 2:08 PM', tag: 'Standard', p: '$18.75', help: 'Get help with this trip', y: 510, hl: '#FFFFFF' }
+    ];
+    const elapsed = this.BEATS.slice(0, this.b).reduce((a, x) => a + x.d, 0) + Math.min(this.el, this.BEATS[this.b].d);
+    const mm = (ms) => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+    const stepStart = this.BEATS.findIndex((x) => x.s === stepIdx), stepBeats = this.BEATS.filter((x) => x.s === stepIdx);
+    const stepDur = stepBeats.reduce((a, x) => a + x.d, 0), stepEl = this.BEATS.slice(stepStart, this.b).reduce((a, x) => a + x.d, 0) + this.el;
+    const A = this.at, trc = this.TRACES[A.tr], tot = trc.tot || (trc.tot = trc.hops.reduce((x, h) => x + h.mv + h.dw, 0)), trp = (A.phase === 'run' ? 100 * (trc.hops.slice(0, A.hop).reduce((x, h) => x + h.mv + h.dw, 0) + A.ms) / tot : 100).toFixed(1);
+    const G = this.G, gf = Math.max(0, Math.min(1, this.gt / G.run)), gOn = this.gt <= G.run + G.hold;
+    return {
+      t,
+      prog: (100 * elapsed / this.LOOP).toFixed(2), clock: mm(elapsed) + ' / ' + mm(this.LOOP),
+      sc, sx, trips,
+      txt: { m1: this.TXT.m1, a1: this.TXT.a1, m2: this.TXT.m2, upd: this.TXT.upd, d1: P.typed.d1 ? cut('d1') : '' },
+      chat: {
+        status: P.review ? 'In the review queue' : 'Needs a closer look',
+        m1: bub(P.m1, 140), chk: bub(P.chk, 40), a1: bub(P.a1, 200), m2: bub(P.m2, 140), upd: bub(P.upd, 200),
+        input: typingInput ? inputText : 'Message about this case…', inC: typingInput ? '#0A0A0A' : '#9097A3', sendBg: typingInput ? '#0A0A0A' : '#B9BBC1',
+        revK: P.review ? 'Review requested ✓' : 'Request human review', revBg: P.review ? '#0A0A0A' : '#FFFFFF', revC: P.review ? '#FFFFFF' : '#0A0A0A', revBd: P.review ? '#0A0A0A' : '#E2DCD2',
+        toast: P.toast && P.scene === 'chat' ? 1 : 0, sheetO: P.sheet ? 1 : 0, sheetY: P.sheet ? 0 : 105
+      },
+      desk: { hl: P.hlDesk ? '#ECECEE' : '#F7F7F8' },
+      case: { noteBd: P.typing === 'd1' ? '#0A0A0A' : '#E2DCD2', btnK: P.proposed ? 'Sent · waiting for rider confirmation' : 'Propose adjustment', btnBg: P.proposed ? '#FFFFFF' : '#0A0A0A', btnC: P.proposed ? '#0A0A0A' : '#FFFFFF' },
+      confirmY: P.scene === 'confirm' || P.scene === 'resolved' ? 0 : 105,
+      tap: { x: this.lastTap[0], y: this.lastTap[1], o: P.tap ? 1 : 0, s: P.tap ? 1 : 1.7 },
+      cur: { n: '0' + (stepIdx + 1), who: cur.who, k: cur.k, screen: cur.screen, behind: cur.behind },
+      steps: this.STEPS.map((s, i) => ({ n: '0' + (i + 1), k: s.k, who: s.who, bg: i === stepIdx ? '#F4F4F5' : 'transparent', c: i === stepIdx ? t.ink : '#6B6B70', nc: i === stepIdx ? t.ink : '#9A9AA0', p: i === stepIdx ? (100 * stepEl / stepDur).toFixed(1) : 0 })),
+      setArch: this.setArch, setGlass: this.setGlass,
+      trace: { k: trc.k, n: A.tr + 1 },
+      explain: [
+        { k: 'Rider question', steps: 'Steps 02 · 04', v: 'Trip, billing and policy are read before each reply, with the trip checked against a second source. If the records disagree, the reply stops. Amounts are taken from the records.' },
+        { k: 'Correction and handoff', steps: 'Steps 03 · 05', v: 'Claims are versioned and restored from SQLite on every request, so corrections and handoffs carry the full history.' },
+        { k: 'Adjustment', steps: 'Steps 06 – 08', v: 'Adjustments go through deterministic case actions with request IDs and revision checks, and commit in a single transaction.' }
+      ].map((e, i) => ({ ...e, bl: i ? t.line : 'transparent', p: trc.col === i ? trp : 0, o: trc.col === i ? 1 : 0.6, nc: trc.col === i ? t.acc : t.muted })),
+      evalRows: [
+        { k: 'Workflow contract', d: 'Status, claims, policy and payment boundary match the expected outcome at every step', v: '100 / 100', bt: 'transparent' },
+        { k: 'Context retained', d: 'Checkpoints where an earlier claim must still be active', v: '644 / 644', bt: t.line },
+        { k: 'Reply source audit', d: 'Reply segments traced to a record, a policy clause or a claim', v: '682 / 682', bt: t.line }
+      ]
+    };
+  }
+}
+
+(function(){
+  const tpl=document.getElementById('tpl'), app=document.getElementById('app');
+  const comp=new Component({theme:'light'});
+  let vals=comp.renderVals();
+  const binds=[];
+  const get=(expr,scope)=>{const parts=expr.trim().split('.');let v=(parts[0] in scope)?scope[parts[0]]():vals[parts[0]];for(let i=1;i<parts.length;i++){if(v==null)return '';v=v[parts[i]];}return v;};
+  const fill=(str,scope)=>str.replace(/\{\{([^}]+)\}\}/g,(m,e)=>{const v=get(e,scope);return v==null?'':String(v);});
+  function walk(node,scope){
+    if(node.nodeType===3){if(node.nodeValue.includes('{{'))binds.push({n:node,t:node.nodeValue,s:scope,text:1});return;}
+    if(node.nodeType!==1)return;
+    if(node.tagName.toLowerCase()==='sc-for'){
+      const lexpr=node.getAttribute('list').replace(/[{}]/g,''), as=node.getAttribute('as');
+      const list=get(lexpr,scope)||[], frag=document.createDocumentFragment();
+      list.forEach((_,i)=>{const sc=Object.assign({},scope);sc[as]=()=>(get(lexpr,scope)||[])[i]||{};
+        Array.from(node.childNodes).forEach(ch=>{const c=ch.cloneNode(true);frag.appendChild(c);walk(c,sc);});});
+      node.replaceWith(frag);return;
+    }
+    Array.from(node.attributes).forEach(at=>{
+      if(!at.value.includes('{{'))return;
+      const nm=at.name;
+      if(nm==='ref'){const f=get(at.value.replace(/[{}]/g,''),scope);node.removeAttribute('ref');if(typeof f==='function')f(node);return;}
+      if(/^on/i.test(nm)){const ex=at.value.replace(/[{}]/g,'');node.removeAttribute(nm);node.addEventListener(nm.slice(2).toLowerCase(),e=>{const f=get(ex,scope);if(typeof f==='function')f(e);});return;}
+      binds.push({n:node,a:nm,t:at.value,s:scope});
+    });
+    Array.from(node.childNodes).forEach(ch=>walk(ch,scope));
+  }
+  const root=tpl.content.cloneNode(true);
+  Array.from(root.childNodes).forEach(ch=>walk(ch,{}));
+  function render(){vals=comp.renderVals();for(const b of binds){const v=fill(b.t,b.s);if(v===b.c)continue;b.c=v;if(b.text)b.n.nodeValue=v;else b.n.setAttribute(b.a,v);}}
+  render();
+  app.appendChild(root);
+  comp.__r=render;
+  if(comp.componentDidMount)comp.componentDidMount();
+})();
+</script>
+</body>
+</html>
